@@ -161,7 +161,7 @@ final class LSG_BL_RaceResult_Adapter implements LSG_BL_Ergebnis_Quelle {
 		$contests = array();
 		if ( isset( $j['contests'] ) && is_array( $j['contests'] ) ) {
 			foreach ( $j['contests'] as $id => $name ) {
-				$contests[ (string) $id ] = (string) $name;
+				$contests[ (string) $id ] = self::sprache_waehlen( $name );
 			}
 			// Numerisch sortieren, sonst steht "11" vor "2".
 			uksort(
@@ -191,7 +191,7 @@ final class LSG_BL_RaceResult_Adapter implements LSG_BL_Ergebnis_Quelle {
 				continue;
 			}
 			$name   = isset( $l['Name'] ) ? (string) $l['Name'] : '';
-			$show   = isset( $l['ShowAs'] ) ? trim( (string) $l['ShowAs'] ) : '';
+			$show   = isset( $l['ShowAs'] ) ? trim( self::sprache_waehlen( $l['ShowAs'] ) ) : '';
 			$id     = isset( $l['ID'] ) ? (string) $l['ID'] : $name;
 			$anzeig = ( '' !== $show ) ? $show : self::listenname_lesbar( $name );
 
@@ -208,9 +208,42 @@ final class LSG_BL_RaceResult_Adapter implements LSG_BL_Ergebnis_Quelle {
 		return array(
 			'key'       => $schluessel,
 			'server'    => $server,
-			'eventname' => isset( $j['eventname'] ) ? (string) $j['eventname'] : '',
+			'eventname' => isset( $j['eventname'] ) ? self::sprache_waehlen( $j['eventname'] ) : '',
 			'contests'  => $contests,
 			'lists'     => $lists,
+		);
+	}
+
+	/**
+	 * Mehrsprachige Texte auf Deutsch auflösen.
+	 *
+	 * race result schreibt Labels, Listen- und Gruppennamen teils als
+	 * `{DE:Netto|EN:Net Time}` (Event 376548, 2026-10-25). Unaufgelöst
+	 * findet die Spaltensuche weder „netto“ noch „platz“ – die Liste
+	 * scheitert dann an der fehlenden Zeitspalte. Gewählt wird DE, sonst
+	 * die erste Sprache; Text außerhalb der Klammern bleibt stehen.
+	 *
+	 * @param string $text Rohtext.
+	 * @return string
+	 */
+	public static function sprache_waehlen( $text ) {
+		return (string) preg_replace_callback(
+			'/\{([A-Za-z]{2}:[^{}|]*(?:\|[A-Za-z]{2}:[^{}|]*)*)\}/',
+			function ( $m ) {
+				$erste = null;
+				foreach ( explode( '|', $m[1] ) as $teil ) {
+					$sprache = strtoupper( substr( $teil, 0, 2 ) );
+					$wert    = substr( $teil, 3 );
+					if ( 'DE' === $sprache ) {
+						return $wert;
+					}
+					if ( null === $erste ) {
+						$erste = $wert;
+					}
+				}
+				return (string) $erste;
+			},
+			(string) $text
 		);
 	}
 
@@ -352,7 +385,9 @@ final class LSG_BL_RaceResult_Adapter implements LSG_BL_Ergebnis_Quelle {
 				continue;
 			}
 
-			$teilnehmer = $hole( $i_name );
+			// Ein angehängtes „*“ ist eine Markierung der Liste (Event 376548:
+			// Elitestarter), kein Namensteil – sonst trägt der Vorname sie mit.
+			$teilnehmer = rtrim( $hole( $i_name ), ' *' );
 			$split      = lsg_bl_name_splitten( $teilnehmer );
 
 			$ak_roh = $hole( $i_ak );
@@ -403,7 +438,7 @@ final class LSG_BL_RaceResult_Adapter implements LSG_BL_Ergebnis_Quelle {
 			'verworfen' => $verworfen,
 			'zeit_typ'  => $zeit_typ,
 			'warnungen' => $warnungen,
-			'listname'  => isset( $j['list']['ListName'] ) ? (string) $j['list']['ListName'] : '',
+			'listname'  => isset( $j['list']['ListName'] ) ? self::sprache_waehlen( $j['list']['ListName'] ) : '',
 		);
 	}
 
@@ -431,7 +466,7 @@ final class LSG_BL_RaceResult_Adapter implements LSG_BL_Ergebnis_Quelle {
 		$name_norm = lsg_bl_text_normalisieren( $name );
 		$per_nr    = null;
 		foreach ( $data as $schluessel => $gruppe ) {
-			$titel = preg_replace( '/^#\d+_/', '', (string) $schluessel );
+			$titel = preg_replace( '/^#\d+_/', '', self::sprache_waehlen( $schluessel ) );
 			if ( '' !== $name_norm && lsg_bl_text_normalisieren( $titel ) === $name_norm ) {
 				return $gruppe;
 			}
@@ -516,7 +551,7 @@ final class LSG_BL_RaceResult_Adapter implements LSG_BL_Ergebnis_Quelle {
 				continue;
 			}
 
-			$label = lsg_bl_text_normalisieren( isset( $f['Label'] ) ? $f['Label'] : '' );
+			$label = lsg_bl_text_normalisieren( isset( $f['Label'] ) ? self::sprache_waehlen( $f['Label'] ) : '' );
 			if ( '' === $label ) {
 				continue;
 			}

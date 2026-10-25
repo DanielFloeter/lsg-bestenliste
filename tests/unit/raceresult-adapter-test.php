@@ -314,6 +314,46 @@ class RaceResult_Adapter_Test extends TestCase {
 		$this->assertSame( '2015', (string) $zeilen[0]->jahrgang );
 	}
 
+	/**
+	 * Labels, Listen- und Gruppennamen kommen teils mehrsprachig:
+	 * `{DE:Netto|EN:Net Time}` (Event 376548). Unaufgelöst fand die
+	 * Spaltensuche keine Zeitspalte und die Liste galt als unlesbar.
+	 */
+	public function test_mehrsprachige_labels_werden_aufgeloest() {
+		$adapter = new LSG_BL_RaceResult_Adapter(
+			lsg_bl_fake_getter(
+				array(
+					'/results/config' => lsg_bl_fixture( 'raceresult-376548-config.json' ),
+					'/results/list'   => lsg_bl_fixture( 'raceresult-376548-mw.json' ),
+				)
+			)
+		);
+		$ref    = $adapter->eventLesen( 'https://my.raceresult.com/376548/' );
+		$listen = $adapter->listen( $ref, '1' );
+		$this->assertSame( 'Ergebnisliste MW', $listen[0]->name );
+
+		$zeilen = $adapter->laden( $ref, '1', 'AD4358' );
+		$this->assertCount( 5, $zeilen ); // 7 Zeilen, 2× DSQ.
+		$this->assertSame( 'netto', $ref->meta['p1']['zeit_typ'] );
+
+		$this->assertSame( 'DINKI Jirata Lelisa', $zeilen[0]->teilnehmer );
+		$this->assertSame( 'Jirata Lelisa', $zeilen[0]->vorname );
+		$this->assertSame( '1', $zeilen[0]->platz );
+
+		$this->assertSame( 'KANNEGIEßER', $zeilen[2]->nachname );
+		$this->assertSame( 'LSG Weiher', $zeilen[2]->verein );
+		$this->assertSame( 1994, $zeilen[2]->jahrgang );
+		$this->assertSame( '02:51:13', $zeilen[2]->zeit );
+		$this->assertSame( 'm', $zeilen[2]->geschlecht );
+	}
+
+	public function test_sprache_waehlen() {
+		$this->assertSame( 'Netto', LSG_BL_RaceResult_Adapter::sprache_waehlen( '{DE:Netto|EN:Net Time}' ) );
+		$this->assertSame( 'Männer', LSG_BL_RaceResult_Adapter::sprache_waehlen( '{de:Männer|en:Men}' ) );
+		$this->assertSame( '#1_Place', LSG_BL_RaceResult_Adapter::sprache_waehlen( '#1_{EN:Place|FR:Place}' ) );
+		$this->assertSame( 'AK-Pl.', LSG_BL_RaceResult_Adapter::sprache_waehlen( 'AK-Pl.' ) );
+	}
+
 	public function test_unbekannte_liste_wird_gemeldet() {
 		$adapter = $this->adapter();
 		$ref     = $adapter->eventLesen( 'https://my.raceresult.com/375768/' );
