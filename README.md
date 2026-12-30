@@ -74,7 +74,7 @@ dasselbe über gewöhnliche Formulare.
 
 ## Installation
 
-WordPress ab 6.1, PHP ab 7.4. Ordner nach `wp-content/plugins/`, aktivieren.
+WordPress ab 6.3, PHP ab 7.4. Ordner nach `wp-content/plugins/`, aktivieren.
 Tabellen, die noch nicht da sind, legt die Aktivierung an; vorhandene Tabellen
 und ihre Daten rührt sie nicht an.
 

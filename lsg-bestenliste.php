@@ -4,7 +4,7 @@
  * Plugin URI:        https://github.com/DanielFloeter/lsg-bestenliste
  * Description:       Drei Gutenberg-Blöcke zur Ausgabe der LSG-Karlsruhe Laufergebnisse: Bestenliste (Jahr), Gesamtsiege (Jahr) und Ewige Bestenliste (all-time). Liest aus den bestehenden Tabellen lsg_ak, lsg_athlete, lsg_best und lsg_win.
  * Version:           1.5.1
- * Requires at least: 6.1
+ * Requires at least: 6.3
  * Requires PHP:      7.4
  * Author:            Daniel Flöter
  * Author URI:        https://kometschuh.de/
