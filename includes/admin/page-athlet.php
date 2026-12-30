@@ -509,7 +509,7 @@ function lsg_bl_athlet_liste_anzeigen() {
 	// phpcs:disable WordPress.Security.NonceVerification.Recommended
 	$filter = lsg_bl_athlet_filter(
 		array(
-			'status'     => isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : 'aktiv',
+			'status'     => isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : 'alle',
 			'geschlecht' => isset( $_GET['geschlecht'] ) ? sanitize_text_field( wp_unslash( $_GET['geschlecht'] ) ) : '',
 			's'          => isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '',
 			'orderby'    => isset( $_GET['orderby'] ) ? sanitize_key( wp_unslash( $_GET['orderby'] ) ) : 'name',

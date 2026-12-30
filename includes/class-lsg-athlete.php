@@ -279,9 +279,9 @@ function lsg_bl_athlet_label( $athlet ) {
  * @return array{status:string,geschlecht:string,s:string,orderby:string,order:string}
  */
 function lsg_bl_athlet_filter( array $roh ) {
-	$status = isset( $roh['status'] ) ? (string) $roh['status'] : 'aktiv';
+	$status = isset( $roh['status'] ) ? (string) $roh['status'] : 'alle';
 	if ( ! in_array( $status, array( 'aktiv', 'ehemalig', 'alle' ), true ) ) {
-		$status = 'aktiv';
+		$status = 'alle';
 	}
 
 	$geschlecht = isset( $roh['geschlecht'] ) ? strtolower( (string) $roh['geschlecht'] ) : '';

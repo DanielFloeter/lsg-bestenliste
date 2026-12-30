@@ -4763,7 +4763,7 @@ Einstieg ist eine `WP_List_Table` über `lsg_athlete`.
   `lsg-bestenliste-best&athlet=N` (die Bestenlisten-Pflege kennt diesen Filter
   schon), Regeln auf `lsg-bestenliste-map`. Eine Zahl, die nirgends hinführt,
   beantwortet die nächste Frage nicht.
-- **Filter:** Status (aktiv / ehemalig / alle), Geschlecht, Suche über
+- **Filter:** Status (aktiv / ehemalig / alle, Vorgabe „alle“), Geschlecht, Suche über
   Nachname und Vorname.
 - **Vorgabesortierung:** Nachname, dann Vorname. Sortierbar: Nachname,
   Jahrgang, Ergebnisse.
