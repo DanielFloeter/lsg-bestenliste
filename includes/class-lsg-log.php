@@ -214,7 +214,9 @@ function lsg_bl_log_schreiben( array $daten, array $bilanz, array $log_zeilen ) 
 		$z['tstamp'] = $jetzt;
 		// ⚠ Gekürzt wie im Vorgang darueber, und aus demselben Grund:
 		// `lsg_import_log.distance` ist ebenfalls `varchar(15)`.
-		$z['distance'] = mb_substr( (string) $daten['distanz'], 0, 15 );
+		// Beim Zusammenführen zweier Sportler bringt jede Zeile ihre eigene
+		// Distanz mit, der Vorgang selbst hat keine.
+		$z['distance'] = mb_substr( (string) ( isset( $z['distance'] ) ? $z['distance'] : $daten['distanz'] ), 0, 15 );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 		if ( false === $wpdb->insert( $t_log, $z, lsg_bl_formate( $z, lsg_bl_log_feldtypen() ) ) ) {

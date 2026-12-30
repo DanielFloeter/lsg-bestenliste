@@ -180,6 +180,11 @@ function lsg_bl_log_aktionen() {
 		'athlet_update'   => __( 'Sportler geändert', 'lsg-bestenliste' ),
 		'athlet_delete'   => __( 'Sportler gelöscht', 'lsg-bestenliste' ),
 		'ak_update'       => __( 'Altersklasse nachgerechnet', 'lsg-bestenliste' ),
+		'best_umhaengen'  => __( 'Ergebnis umgehängt', 'lsg-bestenliste' ),
+		'win_umhaengen'   => __( 'Gesamtsieg umgehängt', 'lsg-bestenliste' ),
+		'regel_insert'    => __( 'Zuordnungsregel angelegt', 'lsg-bestenliste' ),
+		'regel_umhaengen' => __( 'Zuordnungsregel umgestellt', 'lsg-bestenliste' ),
+		'regel_delete'    => __( 'Zuordnungsregel gelöscht', 'lsg-bestenliste' ),
 	);
 }
 

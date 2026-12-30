@@ -1020,9 +1020,10 @@ function lsg_bl_formularzeile( $label, $id, $fehler, $inhalt ) {
  * @param int    $gewaehlt Ausgewählte athletes_id.
  * @param string $name     Feldname im Formular.
  * @param string $id       HTML-id.
+ * @param int    $ausser   Diese athletes_id nicht anbieten.
  * @return void
  */
-function lsg_bl_athleten_select( $gewaehlt, $name = 'athlet', $id = 'lsg-bl-athlet' ) {
+function lsg_bl_athleten_select( $gewaehlt, $name = 'athlet', $id = 'lsg-bl-athlet', $ausser = 0 ) {
 	$gruppen = lsg_bl_athleten_gruppiert();
 
 	printf( '<select name="%1$s" id="%2$s">', esc_attr( $name ), esc_attr( $id ) );
@@ -1039,6 +1040,9 @@ function lsg_bl_athleten_select( $gewaehlt, $name = 'athlet', $id = 'lsg-bl-athl
 		}
 		printf( '<optgroup label="%s">', esc_attr( $label ) );
 		foreach ( $gruppen[ $key ] as $a ) {
+			if ( (int) $a['id'] === (int) $ausser ) {
+				continue;
+			}
 			// ⚠ Der Jahrgang gehört sichtbar in den Eintrag: er unterscheidet
 			// gleiche Namen, und aus ihm wird die Altersklasse gerechnet. Wer
 			// ihn im Dropdown sieht, erkennt eine Fehlauswahl sofort.

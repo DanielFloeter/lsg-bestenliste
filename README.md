@@ -38,6 +38,12 @@ Im Adminbereich unter „LSG Bestenliste", vier Seiten:
 - **Bestenliste** – Ergebnisse von Hand erfassen, ändern, löschen. Für alles,
   was in keiner Onlineliste steht.
 
+Dazu kommen die Seiten **Sportler** und **Gesamtsiege**. Beim Bearbeiten eines
+Sportlers zeigt eine Vorschau alle Änderungen, bevor gespeichert wird. Ändert
+sich der Nachname, legt das Plugin auf Wunsch eine Zuordnungsregel für den
+alten Namen an. Steht dieselbe Person zweimal in der Datenbank, führt „Mit
+Dublette zusammenführen" beide Einträge zusammen.
+
 Angeschlossen sind drei Quellen: **my.raceresult.com**, **runtix.com** und
 **racepedia.de**. Die Adresse wird nicht geraten, sondern erkannt; welcher
 Wettbewerb und welche Liste gemeint sind, fragt die Seite nach und schlägt

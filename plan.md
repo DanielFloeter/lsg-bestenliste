@@ -4321,7 +4321,8 @@ vorbereitet, damit später keine Migration nötig wird:
         `lsg_bl_distance_map()` wäre dort also falsch – die Gesamtsiege sind
         eine Chronik, keine normalisierte Tabelle. Das ist vor dem Bau von M8
         zu entscheiden, nicht dabei.
-- [ ] **Zwei Sportler zusammenführen.** Wurde dieselbe Person zweimal
+- [x] **Zwei Sportler zusammenführen.** Umgesetzt mit Issue #3, siehe
+      Abschnitt 14. Die ursprüngliche Notiz: Wurde dieselbe Person zweimal
       angelegt und hängen an beiden Einträgen Ergebnisse, ist das Verschieben
       der Zeilen plus Dublettenprüfung je Distanz und Jahr ein eigener
       Vorgang – nicht der Löschknopf aus 11.3, der genau dann keinen anbietet.
@@ -4654,6 +4655,12 @@ Nonce-Prüfung – so wie es in allen sieben vorhandenen Handlern steht.
 
 ### 11.2 Das Formular
 
+> ⚠ **Nachtrag 2026-12-30 (Issue #3).** Das Bearbeiten läuft in zwei
+> Schritten: Das Formular hat nur noch „Änderungen prüfen", „Speichern" gibt
+> es erst in der Vorschau. Die Liste der Altersklassen, die sich durch eine
+> Änderung ergeben, steht dort und nicht mehr im Formular. Beim Anlegen gibt
+> es nur „Speichern". Einzelheiten in Abschnitt 14.
+
 Fünf Felder. Mehr hat die Tabelle nicht, und mehr braucht sie nicht.
 
 | Feld | Steuerelement | Pflicht | Regel |
@@ -4855,7 +4862,8 @@ Die Log-Ansicht bekommt keinen neuen Filter – „von Hand erfasst"
 
 - **Keine Ergebnisse erfassen.** Das ist Abschnitt 7, und der Weg dorthin ist
   die verlinkte Zählspalte.
-- **Kein Zusammenführen zweier Sportler.** Wenn dieselbe Person zweimal
+- **Kein Zusammenführen zweier Sportler.** (Überholt: seit Issue #3 eine
+  eigene Aktion, Abschnitt 14.) Wenn dieselbe Person zweimal
   angelegt wurde und an beiden Einträgen Ergebnisse hängen, ist das
   Verschieben der Zeilen plus Dublettenprüfung je Distanz und Jahr ein eigener
   Vorgang – vorgemerkt in 9.2, nicht hier hineingeschmuggelt. Die
@@ -5200,3 +5208,48 @@ eingetragen ist.
 - **Nicht in dieselbe Transaktion wie die Bestzeiten** (13.1).
 - **Keine Bearbeitung.** Wer den eingetragenen Sieg ändern will, tut das unter
   „Gesamtsiege" (Abschnitt 12).
+
+---
+
+## 14. Namenswechsel und Dubletten (Issue #3)
+
+Zwei Fälle: Die Person steht einmal in der Datenbank und wird umbenannt, oder
+sie steht zweimal darin, unter altem und neuem Namen. In beiden Fällen
+entsteht eine Zuordnungsregel für den alten Namen, damit der Import sie
+weiterhin findet. Die Regel ist vorausgewählt und abwählbar.
+
+| Datei | Inhalt |
+|---|---|
+| `includes/class-lsg-merge-plan.php` | Entscheidungen, ohne WordPress |
+| `includes/class-lsg-merge.php` | Laden und Schreiben |
+| `includes/admin/page-athlet.php` | Vorschau beim Bearbeiten |
+| `includes/admin/page-athlet-merge.php` | Auswahl und Vorschau beim Zusammenführen |
+| `tests/unit/namenswechsel-test.php` | Unit-Tests |
+
+### 14.1 Entscheidungen
+
+- **Ob eine Regel nötig ist, beantwortet `lsg_bl_p3_zuordnen()` selbst.**
+  `lsg_bl_regel_plan()` fragt den Import, statt ihn nachzubilden.
+- **Eine fremde Regel ist nicht die einzige Kollision.** Trägt ein anderer
+  Sportler den alten Namen, auch in anderer Schreibweise, entsteht ebenfalls
+  keine Regel: sie würde dessen Ergebnisse abfangen.
+- **Eine abgeschaltete gleiche Regel wird nicht verdoppelt** und auch nicht
+  still eingeschaltet. Die Vorschau nennt sie.
+- **Mehrere Regeln auf denselben Sportler sind für P3 eindeutig.** Vorher
+  blieb so eine Zeile `mehrdeutig`, obwohl `lsg_bl_map_kollisionen()` den Fall
+  als harmlos führt. Nach dem Zusammenführen kommt er regulär vor.
+- **Vorschau und Schreibweg rechnen denselben Plan.** Ein Fingerabdruck reist
+  im Formular mit. Weicht er vor dem Schreiben ab, wird nichts geschrieben und
+  die Vorschau neu gezeigt; entfernte Haken bleiben entfernt.
+- **Umbenennen und Regel sind nicht aneinander gebunden.** Scheitert die
+  Regel, bleibt der neue Name, und die Meldung sagt es.
+- **Zusammenführen ist eine Transaktion**, einschließlich des Protokolls.
+  Lässt es sich nicht vollständig schreiben, passiert nichts.
+- **Zeilen ohne Datum sind kein Konflikt.** Ohne Jahr lässt sich nicht sagen,
+  ob zwei Leistungen in dasselbe Jahr gehören; sie werden umgehängt.
+
+### 14.2 Protokoll
+
+Neue Werte für `aktion`: `best_umhaengen`, `win_umhaengen`, `regel_insert`,
+`regel_umhaengen`, `regel_delete`. Gelöschte Zeilen stehen vollständig in der
+Meldung. Beim Zusammenführen bringt jede Log-Zeile ihre eigene Distanz mit.

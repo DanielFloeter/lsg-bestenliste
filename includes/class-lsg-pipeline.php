@@ -681,7 +681,10 @@ function lsg_bl_p3_zuordnen( array $zeile, array $athleten, array $regeln ) {
 		}
 	}
 
-	if ( count( $regel_treffer ) > 1 ) {
+	// Mehrere Regeln auf DENSELBEN Sportler sind dagegen harmlos: das Ergebnis
+	// ist dasselbe, egal welche greift (so auch lsg_bl_map_kollisionen()). Nach
+	// dem Zusammenführen zweier Sportler kommt das regulär vor.
+	if ( count( array_unique( $regel_treffer ) ) > 1 ) {
 		// ⚠ Zwei Regeln, die dieselbe Zeile treffen, sind ein Fehler, keine
 		// Auswahlfrage. Sonst entscheidet die Sortierreihenfolge der
 		// Datenbank darüber, wem ein Ergebnis gutgeschrieben wird – und das
@@ -696,7 +699,7 @@ function lsg_bl_p3_zuordnen( array $zeile, array $athleten, array $regeln ) {
 			$ids
 		);
 	}
-	if ( 1 === count( $regel_treffer ) ) {
+	if ( $regel_treffer ) {
 		$ids = array_keys( $regel_treffer );
 		return array(
 			'athletes_id' => (int) reset( $regel_treffer ),

@@ -39,7 +39,10 @@ function lsg_bl_athlet_url( array $args = array() ) {
 	);
 	$args['page'] = 'lsg-bestenliste-athleten';
 
-	return add_query_arg( $args, admin_url( 'admin.php' ) );
+	// ⚠ add_query_arg() kodiert die Werte nicht, und wp_safe_redirect() wirft
+	// Zeichen wie den Apostroph einfach weg. Die Eingaben reisen durch die
+	// Query in die Vorschau – aus „O'Brien" würde sonst „OBrien".
+	return add_query_arg( array_map( 'rawurlencode', array_map( 'strval', $args ) ), admin_url( 'admin.php' ) );
 }
 
 /**
@@ -91,7 +94,10 @@ function lsg_bl_athlet_werte_lesen( array $quelle ) {
  * ---------------------------------------------------------------------- */
 
 /**
- * Speichern – „Prüfen" und „Speichern" laufen durch denselben Handler.
+ * Das Formular und die Vorschau (Plan 11.2).
+ *
+ * Anlegen speichert sofort. Bearbeiten läuft in zwei Schritten: `pruefen`
+ * schreibt nichts und führt in die Vorschau, `speichern` kommt nur von dort.
  *
  * @return void
  */
@@ -114,37 +120,67 @@ function lsg_bl_admin_athlet_post() {
 	);
 
 	$eingabe = lsg_bl_athlet_werte_lesen( $roh );
+	$id      = $eingabe['id'];
 
-	$ziel = array_merge(
-		array( 'action' => $eingabe['id'] > 0 ? 'edit' : 'new' ),
+	$formular = array_merge(
+		array( 'action' => $id > 0 ? 'edit' : 'new' ),
 		lsg_bl_athlet_query_werte( $eingabe )
 	);
 
-	if ( 'speichern' !== $schritt ) {
-		// Nur prüfen: zurück ins Formular, die Anzeige rechnet neu.
+	$weiter = function ( $typ, $text, array $ziel ) {
+		if ( '' !== $text ) {
+			lsg_bl_admin_notice_setzen( $typ, $text );
+		}
 		wp_safe_redirect( lsg_bl_athlet_url( $ziel ) );
 		exit;
-	}
+	};
 
-	$jahr_max = (int) gmdate( 'Y', time() );
-	$p        = lsg_bl_athlet_formular_pruefen( $eingabe, $jahr_max );
-
+	$p = lsg_bl_athlet_formular_pruefen( $eingabe, (int) gmdate( 'Y', time() ) );
 	if ( ! $p['ok'] ) {
-		lsg_bl_admin_notice_setzen( 'error', __( 'Nichts gespeichert – bitte die markierten Felder ansehen.', 'lsg-bestenliste' ) );
-		wp_safe_redirect( lsg_bl_athlet_url( $ziel ) );
-		exit;
+		$weiter( 'error', __( 'Nichts gespeichert – bitte die markierten Felder ansehen.', 'lsg-bestenliste' ), $formular );
+	}
+	$w = $p['werte'];
+
+	/* ---- Anlegen: ein Schritt, ohne Vorschau ---- */
+	if ( 0 === $id ) {
+		$ergebnis = lsg_bl_athlet_speichern( $w );
+		$weiter( $ergebnis['typ'], $ergebnis['text'], 'error' === $ergebnis['typ'] ? $formular : array( 's' => $w['name'] ) );
 	}
 
-	$ergebnis = lsg_bl_athlet_speichern( $p['werte'], ! empty( $eingabe['akmit'] ) );
-	lsg_bl_admin_notice_setzen( $ergebnis['typ'], $ergebnis['text'] );
-
-	if ( 'error' !== $ergebnis['typ'] ) {
-		wp_safe_redirect( lsg_bl_athlet_url( array( 's' => $p['werte']['name'] ) ) );
-		exit;
+	/* ---- Bearbeiten ---- */
+	$alt = lsg_bl_athlet( $id );
+	if ( ! $alt ) {
+		$weiter( 'error', __( 'Diesen Sportler gibt es nicht (mehr).', 'lsg-bestenliste' ), array() );
+	}
+	if ( lsg_bl_athlet_dublette( $w['name'], $w['firstname'], $w['born'], $id ) ) {
+		// Welche Zeile es ist, sagt das Formular selbst.
+		$weiter( '', '', $formular );
 	}
 
-	wp_safe_redirect( lsg_bl_athlet_url( $ziel ) );
-	exit;
+	$plan = lsg_bl_athlet_aenderung_plan( $alt, $w, ! empty( $eingabe['akmit'] ) );
+	if ( ! $plan['diff'] && ! $plan['ak'] ) {
+		$weiter( 'info', __( 'Nichts geändert.', 'lsg-bestenliste' ), $formular );
+	}
+
+	$vorschau = array_merge( $formular, array( 'action' => 'vorschau' ) );
+	if ( 'speichern' !== $schritt ) {
+		$weiter( '', '', $vorschau );
+	}
+
+	$ak_schreiben    = ! empty( $_POST['akschreiben'] );
+	$regel_schreiben = ! empty( $_POST['regel'] );
+	$stand           = isset( $_POST['stand'] ) ? sanitize_key( wp_unslash( $_POST['stand'] ) ) : '';
+
+	if ( ! hash_equals( lsg_bl_vorschau_stand( $plan ), $stand ) ) {
+		// Bewusst entfernte Haken bleiben entfernt. Aber nur solche, die es in
+		// der alten Vorschau gab – sonst wäre ein neuer Haken still abgewählt.
+		$vorschau['ohneak']    = ( ! empty( $_POST['akda'] ) && ! $ak_schreiben ) ? '1' : '';
+		$vorschau['ohneregel'] = ( ! empty( $_POST['regelda'] ) && ! $regel_schreiben ) ? '1' : '';
+		$weiter( 'warning', __( 'Nichts gespeichert: der Bestand hat sich seit der Vorschau geändert. Bitte noch einmal ansehen.', 'lsg-bestenliste' ), $vorschau );
+	}
+
+	$ergebnis = lsg_bl_athlet_speichern( $w, $plan, $ak_schreiben, $regel_schreiben );
+	$weiter( $ergebnis['typ'], $ergebnis['text'], 'error' === $ergebnis['typ'] ? $formular : array( 's' => $w['name'] ) );
 }
 add_action( 'admin_post_lsg_bl_athlet_speichern', 'lsg_bl_admin_athlet_post' );
 
@@ -157,10 +193,12 @@ add_action( 'admin_post_lsg_bl_athlet_speichern', 'lsg_bl_admin_athlet_post' );
  * angelegt haben. Derselbe Aufbau wie bei der Jahresbestzeit in 7.3.
  *
  * @param array $w               Geprüfte Werte.
+ * @param array $plan            Beim Ändern: Ergebnis von lsg_bl_athlet_aenderung_plan().
  * @param bool  $ak_mitschreiben Die betroffenen lsg_best.ak mitschreiben.
+ * @param bool  $regel_anlegen   Die Regel für den alten Namen anlegen.
  * @return array{typ:string,text:string,id:int}
  */
-function lsg_bl_athlet_speichern( array $w, $ak_mitschreiben = false ) {
+function lsg_bl_athlet_speichern( array $w, array $plan = array(), $ak_mitschreiben = false, $regel_anlegen = false ) {
 	$id  = (int) $w['id'];
 	$alt = $id > 0 ? lsg_bl_athlet( $id ) : null;
 
@@ -216,11 +254,8 @@ function lsg_bl_athlet_speichern( array $w, $ak_mitschreiben = false ) {
 	}
 
 	/* ---- Ändern ---- */
-	$diff = lsg_bl_athlet_diff( $alt, $w );
-
-	// Die Abweichungen werden gegen die Werte gerechnet, die gespeichert
-	// werden sollen – nicht gegen die alten.
-	$abw = lsg_bl_athlet_ak_abweichungen( lsg_bl_athlet_best_alle( $id ), $w['born'], $w['cat'] );
+	$diff = $plan['diff'];
+	$abw  = $plan['ak'];
 
 	if ( ! $diff && ( ! $ak_mitschreiben || ! $abw ) ) {
 		// ⚠ Ein Speichern, das nichts ändert, schreibt nichts und erzeugt
@@ -253,6 +288,28 @@ function lsg_bl_athlet_speichern( array $w, $ak_mitschreiben = false ) {
 		$geschrieben = $abw;
 	}
 
+	/*
+	 * ⚠ Die Regel kommt nach der Umbenennung und darf scheitern: der Name
+	 * stimmt dann trotzdem, und die Meldung sagt, was fehlt.
+	 */
+	$regel_satz   = '';
+	$regel_zeilen = array();
+	if ( $regel_anlegen && 'neu' === $plan['regel']['lage'] ) {
+		$regel = lsg_bl_map_speichern( $plan['regel']['regel'] );
+		if ( $regel['ok'] ) {
+			$regel_satz     = __( 'Regel für den alten Namen angelegt.', 'lsg-bestenliste' );
+			$regel_zeilen[] = lsg_bl_log_regel_zeile( 'regel_insert', $w, $id, array_merge( $plan['regel']['regel'], array( 'id' => $regel['id'] ) ) );
+		} else {
+			$regel_satz = sprintf(
+				/* translators: %s: Fehlertext der Datenbank */
+				__( 'Die Regel für den alten Namen ließ sich nicht anlegen: %s', 'lsg-bestenliste' ),
+				$regel['fehler']
+			);
+		}
+	} elseif ( 'kollision' === $plan['regel']['lage'] || 'unmoeglich' === $plan['regel']['lage'] ) {
+		$regel_satz = $plan['regel']['text'];
+	}
+
 	$meldung = $diff
 		? lsg_bl_athlet_diff_text( $diff )
 		: __( 'Altersklassen nachgerechnet', 'lsg-bestenliste' );
@@ -261,7 +318,8 @@ function lsg_bl_athlet_speichern( array $w, $ak_mitschreiben = false ) {
 		'athlet_update',
 		array_merge( $w, array( 'id' => $id ) ),
 		$meldung,
-		$geschrieben
+		$geschrieben,
+		$regel_zeilen
 	);
 
 	$text = sprintf(
@@ -270,6 +328,9 @@ function lsg_bl_athlet_speichern( array $w, $ak_mitschreiben = false ) {
 		lsg_bl_athlet_label( array_merge( $w, array( 'id' => $id ) ) ),
 		$meldung
 	);
+	if ( '' !== $regel_satz ) {
+		$text .= ' ' . $regel_satz;
+	}
 
 	if ( $geschrieben ) {
 		$text .= ' ' . sprintf(
@@ -296,7 +357,8 @@ function lsg_bl_athlet_speichern( array $w, $ak_mitschreiben = false ) {
 	}
 
 	return array(
-		'typ'  => 'success',
+		// Umbenannt, aber die gewünschte Regel fehlt: das soll auffallen.
+		'typ'  => ( '' !== $regel_satz && ! $regel_zeilen ) ? 'warning' : 'success',
 		'text' => $text,
 		'id'   => $id,
 	);
@@ -314,9 +376,10 @@ function lsg_bl_athlet_speichern( array $w, $ak_mitschreiben = false ) {
  * @param array  $athlet    id, name, firstname, born, cat, active.
  * @param string $meldung   Klartext.
  * @param array  $ak_zeilen Ergebnis von lsg_bl_athlet_ak_abweichungen().
+ * @param array  $weitere   Weitere fertige Log-Zeilen desselben Vorgangs.
  * @return int run_id.
  */
-function lsg_bl_athlet_protokollieren( $aktion, array $athlet, $meldung, array $ak_zeilen = array() ) {
+function lsg_bl_athlet_protokollieren( $aktion, array $athlet, $meldung, array $ak_zeilen = array(), array $weitere = array() ) {
 	$basis = array(
 		'athletes_id' => (int) $athlet['id'],
 		'name'        => (string) $athlet['name'],
@@ -346,6 +409,8 @@ function lsg_bl_athlet_protokollieren( $aktion, array $athlet, $meldung, array $
 			''
 		);
 	}
+
+	$zeilen = array_merge( $zeilen, $weitere );
 
 	$bilanz = array(
 		'angelegt'     => ( 'athlet_insert' === $aktion ) ? 1 : 0,
@@ -491,6 +556,10 @@ function lsg_bl_admin_athlet_page() {
 
 	if ( 'new' === $action || 'edit' === $action ) {
 		lsg_bl_athlet_formular_anzeigen( $action );
+	} elseif ( 'vorschau' === $action ) {
+		lsg_bl_athlet_vorschau_anzeigen();
+	} elseif ( 'merge' === $action ) {
+		lsg_bl_athlet_merge_anzeigen();
 	} elseif ( 'delete' === $action ) {
 		lsg_bl_athlet_loeschen_rueckfrage();
 	} else {
@@ -813,7 +882,7 @@ function lsg_bl_athlet_formular_anzeigen( $action ) {
 		}
 	}
 
-	$akmit = isset( $_GET['akmit'] ) ? ( '1' === (string) $_GET['akmit'] ) : null;
+	$akmit = isset( $_GET['akmit'] ) && '1' === (string) $_GET['akmit'];
 	// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 	$jahr_max = (int) gmdate( 'Y', time() );
@@ -944,31 +1013,29 @@ function lsg_bl_athlet_formular_anzeigen( $action ) {
 
 	echo '</tbody></table>';
 
-	/* ---- Altersklassen, die nicht mehr passen (11.2) ---- */
-	$abw     = array();
-	$geaendert = false;
+	/*
+	 * Altersklassen, die schon mit den GESPEICHERTEN Angaben nicht passen
+	 * (11.2). Was eine Änderung im Formular auslöst, zeigt erst die Vorschau.
+	 */
 	if ( $zeile ) {
-		$abw       = lsg_bl_athlet_ak_abweichungen(
+		$abw = lsg_bl_athlet_ak_abweichungen(
 			lsg_bl_athlet_best_alle( (int) $zeile['id'] ),
-			$werte['born'],
-			$werte['cat']
+			$zeile['born'],
+			$zeile['cat']
 		);
-		$geaendert = ( (int) $zeile['born'] !== (int) $werte['born'] )
-			|| ( strtolower( (string) $zeile['cat'] ) !== strtolower( (string) $werte['cat'] ) );
+		if ( $abw ) {
+			lsg_bl_athlet_ak_block( $abw, $akmit, false, 'akmit' );
+		}
 	}
 
-	if ( $abw ) {
-		lsg_bl_athlet_ak_block( $abw, ( null === $akmit ) ? $geaendert : $akmit, $geaendert );
-	}
-
+	// ⚠ Auch bei einer Dublette nicht gesperrt: der Knopf ist der einzige Weg,
+	// die korrigierte Eingabe neu prüfen zu lassen. Geschrieben wird sie nicht.
 	printf(
-		'<button type="submit" name="schritt" value="pruefen" class="button">%s</button> ',
-		esc_html__( 'Prüfen', 'lsg-bestenliste' )
-	);
-	printf(
-		'<button type="submit" name="schritt" value="speichern" class="button button-primary"%1$s>%2$s</button> ',
-		$dublette ? ' disabled="disabled"' : '',
-		esc_html__( 'Speichern', 'lsg-bestenliste' )
+		'<button type="submit" name="schritt" value="%1$s" class="button button-primary">%2$s</button> ',
+		$zeile ? 'pruefen' : 'speichern',
+		$zeile
+			? esc_html__( 'Änderungen prüfen', 'lsg-bestenliste' )
+			: esc_html__( 'Speichern', 'lsg-bestenliste' )
 	);
 	printf(
 		'<a class="button" href="%1$s">%2$s</a>',
@@ -977,6 +1044,14 @@ function lsg_bl_athlet_formular_anzeigen( $action ) {
 	);
 
 	echo '</form>';
+
+	if ( $zeile ) {
+		printf(
+			'<p class="lsg-bl-mergelink"><a class="button" href="%1$s">%2$s</a></p>',
+			esc_url( lsg_bl_athlet_url( array( 'action' => 'merge', 'id' => (int) $zeile['id'] ) ) ),
+			esc_html__( 'Mit Dublette zusammenführen', 'lsg-bestenliste' )
+		);
+	}
 
 	/* ---- Löschen, aber nur wenn nichts daranhängt (11.3) ---- */
 	if ( $zeile ) {
@@ -1011,6 +1086,138 @@ function lsg_bl_athlet_formular_anzeigen( $action ) {
 }
 
 /**
+ * Die Vorschau beim Bearbeiten: was „Speichern" schreiben würde (Plan 11.2).
+ *
+ * Schreibt nichts. Ist die Eingabe ungültig oder nichts zu tun, erscheint
+ * stattdessen das Formular – der Fall kommt nur vor, wenn sich der Bestand
+ * zwischendurch ändert oder jemand die Adresse von Hand baut.
+ *
+ * @return void
+ */
+function lsg_bl_athlet_vorschau_anzeigen() {
+	// phpcs:disable WordPress.Security.NonceVerification.Recommended
+	$roh = array();
+	foreach ( array( 'id', 'name', 'firstname', 'born', 'cat', 'status', 'akmit' ) as $k ) {
+		if ( isset( $_GET[ $k ] ) ) {
+			$roh[ $k ] = sanitize_text_field( wp_unslash( $_GET[ $k ] ) );
+		}
+	}
+	$ohne_ak    = ! empty( $_GET['ohneak'] );
+	$ohne_regel = ! empty( $_GET['ohneregel'] );
+	// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+	$eingabe = lsg_bl_athlet_werte_lesen( $roh );
+	$p       = lsg_bl_athlet_formular_pruefen( $eingabe, (int) gmdate( 'Y', time() ) );
+	$w       = $p['werte'];
+	$alt     = $w['id'] > 0 ? lsg_bl_athlet( $w['id'] ) : null;
+
+	if ( ! $alt || ! $p['ok'] || lsg_bl_athlet_dublette( $w['name'], $w['firstname'], $w['born'], $w['id'] ) ) {
+		lsg_bl_athlet_formular_anzeigen( 'edit' );
+		return;
+	}
+
+	$plan = lsg_bl_athlet_aenderung_plan( $alt, $w, $eingabe['akmit'] );
+	if ( ! $plan['diff'] && ! $plan['ak'] ) {
+		lsg_bl_admin_notice( 'info', __( 'Nichts geändert.', 'lsg-bestenliste' ) );
+		lsg_bl_athlet_formular_anzeigen( 'edit' );
+		return;
+	}
+
+	$werte = lsg_bl_athlet_query_werte( array_merge( $w, array( 'akmit' => $eingabe['akmit'] ) ) );
+
+	printf( '<h1>%s</h1>', esc_html__( 'Änderungen prüfen', 'lsg-bestenliste' ) );
+	printf(
+		'<p>%s</p>',
+		esc_html(
+			sprintf(
+				/* translators: %s: Name, Vorname (Jahrgang) */
+				__( '%s – noch ist nichts gespeichert.', 'lsg-bestenliste' ),
+				lsg_bl_athlet_label( $alt )
+			)
+		)
+	);
+
+	printf( '<form method="post" action="%s">', esc_url( admin_url( 'admin-post.php' ) ) );
+	wp_nonce_field( 'lsg_bl_athlet' );
+	echo '<input type="hidden" name="action" value="lsg_bl_athlet_speichern">';
+	printf( '<input type="hidden" name="stand" value="%s">', esc_attr( lsg_bl_vorschau_stand( $plan ) ) );
+	foreach ( $werte as $feld => $wert ) {
+		printf( '<input type="hidden" name="%1$s" value="%2$s">', esc_attr( $feld ), esc_attr( (string) $wert ) );
+	}
+
+	if ( $plan['diff'] ) {
+		echo '<table class="widefat striped lsg-bl-aktabelle"><thead><tr>';
+		foreach ( array( __( 'Feld', 'lsg-bestenliste' ), __( 'bisher', 'lsg-bestenliste' ), __( 'neu', 'lsg-bestenliste' ) ) as $kopf ) {
+			printf( '<th>%s</th>', esc_html( $kopf ) );
+		}
+		echo '</tr></thead><tbody>';
+		foreach ( $plan['diff'] as $d ) {
+			printf(
+				'<tr><th scope="row">%1$s</th><td>%2$s</td><td><strong>%3$s</strong></td></tr>',
+				esc_html( $d['feld'] ),
+				esc_html( $d['alt'] ),
+				esc_html( $d['neu'] )
+			);
+		}
+		echo '</tbody></table>';
+	}
+
+	lsg_bl_athlet_regel_block( $plan['regel'], ! $ohne_regel );
+
+	if ( $plan['ak'] ) {
+		echo '<input type="hidden" name="akda" value="1">';
+		lsg_bl_athlet_ak_block( $plan['ak'], ! $ohne_ak, $plan['ak_neu'], 'akschreiben' );
+	}
+
+	printf(
+		'<p><button type="submit" name="schritt" value="speichern" class="button button-primary">%1$s</button> <a class="button" href="%2$s">%3$s</a></p>',
+		esc_html__( 'Speichern', 'lsg-bestenliste' ),
+		esc_url( lsg_bl_athlet_url( array_merge( array( 'action' => 'edit' ), $werte ) ) ),
+		esc_html__( 'Zurück', 'lsg-bestenliste' )
+	);
+	echo '</form>';
+}
+
+/**
+ * Die Zuordnungsregel für den alten Namen – in beiden Vorschauen derselbe Block.
+ *
+ * @param array $regel    Ergebnis von lsg_bl_regel_plan().
+ * @param bool  $vorhaken Haken setzen?
+ * @return void
+ */
+function lsg_bl_athlet_regel_block( array $regel, $vorhaken ) {
+	if ( 'keine' === $regel['lage'] ) {
+		return;
+	}
+
+	$warnung = in_array( $regel['lage'], array( 'kollision', 'unmoeglich', 'abgeschaltet' ), true );
+
+	printf( '<div class="lsg-bl-vergleich lsg-bl-vergleich-%s">', $warnung ? 'schlechter' : 'gleich' );
+	printf( '<h2>%s</h2>', esc_html__( 'Zuordnungsregel für den alten Namen', 'lsg-bestenliste' ) );
+	printf( '<p>%s</p>', esc_html( $regel['text'] ) );
+
+	if ( 'neu' === $regel['lage'] ) {
+		echo '<input type="hidden" name="regelda" value="1">';
+		printf(
+			'<p><label><input type="checkbox" name="regel" value="1"%1$s> %2$s</label></p>',
+			checked( (bool) $vorhaken, true, false ),
+			esc_html(
+				sprintf(
+					/* translators: %s: Beschreibung der Regel */
+					__( 'Regel anlegen: %s', 'lsg-bestenliste' ),
+					lsg_bl_regel_text( $regel['regel'] )
+				)
+			)
+		);
+		printf(
+			'<p class="description">%s</p>',
+			esc_html__( 'Haken entfernen, wenn der alte Name nur ein Tippfehler war.', 'lsg-bestenliste' )
+		);
+	}
+	echo '</div>';
+}
+
+/**
  * Die Ergebniszeilen, deren Altersklasse nicht mehr passt (Plan 11.2).
  *
  * ⚠ Der Haken ist eine zweite Entscheidung, keine Bedingung: ohne ihn wird
@@ -1018,12 +1225,13 @@ function lsg_bl_athlet_formular_anzeigen( $action ) {
  * Tippfehlers im Jahrgang an einer Liste, die gerade niemand durchsehen will –
  * und der Tippfehler bliebe stehen.
  *
- * @param array $abw       Ergebnis von lsg_bl_athlet_ak_abweichungen().
- * @param bool  $vorhaken  Haken setzen?
- * @param bool  $geaendert Hat sich Jahrgang oder Geschlecht geändert?
+ * @param array  $abw       Ergebnis von lsg_bl_athlet_ak_abweichungen().
+ * @param bool   $vorhaken  Haken setzen?
+ * @param bool   $geaendert Hat sich Jahrgang oder Geschlecht geändert?
+ * @param string $feld      Name des Hakens: 'akmit' im Formular, 'akschreiben' in der Vorschau.
  * @return void
  */
-function lsg_bl_athlet_ak_block( array $abw, $vorhaken, $geaendert ) {
+function lsg_bl_athlet_ak_block( array $abw, $vorhaken, $geaendert, $feld ) {
 	$n = count( $abw );
 
 	echo '<div class="lsg-bl-vergleich lsg-bl-vergleich-' . ( $geaendert ? 'besser' : 'schlechter' ) . '">';
@@ -1078,7 +1286,7 @@ function lsg_bl_athlet_ak_block( array $abw, $vorhaken, $geaendert ) {
 	echo '</tbody></table>';
 
 	printf(
-		'<p><label><input type="checkbox" name="akmit" value="1"%1$s> %2$s</label></p>',
+		'<p><label><input type="checkbox" name="%3$s" value="1"%1$s> %2$s</label></p>',
 		checked( (bool) $vorhaken, true, false ),
 		esc_html(
 			1 === $n
@@ -1088,7 +1296,8 @@ function lsg_bl_athlet_ak_block( array $abw, $vorhaken, $geaendert ) {
 					__( 'Die %d Altersklassen mitschreiben', 'lsg-bestenliste' ),
 					$n
 				)
-		)
+		),
+		esc_attr( $feld )
 	);
 
 	printf(

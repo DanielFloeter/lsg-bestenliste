@@ -671,6 +671,37 @@ function lsg_bl_athlet_best_alle( $athletes_id ) {
 }
 
 /**
+ * Was das Speichern eines bearbeiteten Sportlers schreiben würde (11.2).
+ *
+ * Vorschau und Schreibweg rufen beide diese Funktion auf.
+ *
+ * @param array $alt   Zeile aus lsg_athlete.
+ * @param array $w     Geprüfte Formularwerte.
+ * @param bool  $akmit Haken im Formular: Altersklassen mitnehmen, die schon
+ *                     vorher nicht passten.
+ * @return array{alt:array,diff:array,regel:array,ak:array,ak_neu:bool}
+ */
+function lsg_bl_athlet_aenderung_plan( array $alt, array $w, $akmit ) {
+	$geaendert = (int) $alt['born'] !== (int) $w['born']
+		|| strtolower( (string) $alt['cat'] ) !== strtolower( (string) $w['cat'] );
+
+	return array(
+		'alt'    => $alt,
+		'diff'   => lsg_bl_athlet_diff( $alt, $w ),
+		'regel'  => lsg_bl_umbenennen_regel_plan(
+			$alt,
+			$w,
+			lsg_bl_athleten_nach_jahrgang( array( (int) $w['born'] ) ),
+			lsg_bl_map_alle()
+		),
+		'ak'     => ( $geaendert || $akmit )
+			? lsg_bl_athlet_ak_abweichungen( lsg_bl_athlet_best_alle( (int) $alt['id'] ), $w['born'], $w['cat'] )
+			: array(),
+		'ak_neu' => $geaendert,
+	);
+}
+
+/**
  * Die nachgerechneten Altersklassen schreiben (11.2).
  *
  * ⚠ Geschrieben wird ausschließlich `ak`. Zeit, Ort, Datum und `tstamp` der

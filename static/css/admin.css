@@ -502,6 +502,15 @@
 	padding: .4em .8em;
 }
 
+/* Die Vorschau beim Zusammenfuehren hat bis zu sieben Spalten (14). */
+.lsg-bl-mergetabelle {
+	max-width: 64em;
+}
+
+.lsg-bl-mergelink {
+	margin-top: 2em;
+}
+
 /* --- Seite „Gesamtsiege" (Abschnitt 12) ------------------------------- */
 
 /*

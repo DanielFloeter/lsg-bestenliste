@@ -3,7 +3,7 @@
  * Plugin Name:       LSG Bestenliste
  * Plugin URI:        https://github.com/DanielFloeter/lsg-bestenliste
  * Description:       Drei Gutenberg-Blöcke zur Ausgabe der LSG-Karlsruhe Laufergebnisse: Bestenliste (Jahr), Gesamtsiege (Jahr) und Ewige Bestenliste (all-time). Liest aus den bestehenden Tabellen lsg_ak, lsg_athlete, lsg_best und lsg_win.
- * Version:           1.4.0
+ * Version:           1.5.0
  * Requires at least: 6.1
  * Requires PHP:      7.4
  * Author:            Daniel Flöter
@@ -23,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * allen, die die Seite schon einmal offen hatten, die alte Datei aus dem
  * Browser-Cache – und das faellt beim eigenen Hart-Neuladen nicht auf.
  */
-define( 'LSG_BL_VERSION', '1.4.0' );
+define( 'LSG_BL_VERSION', '1.5.0' );
 define( 'LSG_BL_PATH', plugin_dir_path( __FILE__ ) );
 define( 'LSG_BL_URL', plugin_dir_url( __FILE__ ) );
 
@@ -102,6 +102,8 @@ require_once LSG_BL_PATH . 'includes/class-lsg-import-rest.php';
  */
 require_once LSG_BL_PATH . 'includes/class-lsg-athlet-form.php';
 require_once LSG_BL_PATH . 'includes/class-lsg-win-form.php';
+require_once LSG_BL_PATH . 'includes/class-lsg-merge-plan.php';
+require_once LSG_BL_PATH . 'includes/class-lsg-merge.php';
 
 /*
  * Die Admin-Oberflächen nur im Backend laden – ein Frontend-Aufruf braucht
@@ -114,6 +116,7 @@ if ( is_admin() ) {
 	require_once LSG_BL_PATH . 'includes/admin/page-log.php';
 	require_once LSG_BL_PATH . 'includes/admin/page-map.php';
 	require_once LSG_BL_PATH . 'includes/admin/page-athlet.php';
+	require_once LSG_BL_PATH . 'includes/admin/page-athlet-merge.php';
 	require_once LSG_BL_PATH . 'includes/admin/page-win.php';
 	require_once LSG_BL_PATH . 'includes/admin/plugin-details.php';
 }
