@@ -180,6 +180,29 @@ function lsg_bl_admin_assets( $hook ) {
 	);
 
 	/*
+	 * Das Suchfeld vor jedem Sportler-Select. Als einziges Skript braucht es
+	 * jQuery UI: das Autocomplete liegt WordPress ohnehin bei. Auf Seiten ohne
+	 * Sportler-Select tut es nichts.
+	 */
+	wp_enqueue_script(
+		'lsg-bestenliste-admin-athletwahl',
+		LSG_BL_URL . 'static/js/admin-athletwahl.js',
+		array( 'jquery-ui-autocomplete' ),
+		LSG_BL_VERSION,
+		true
+	);
+	wp_localize_script(
+		'lsg-bestenliste-admin-athletwahl',
+		'lsgAthletwahl',
+		array(
+			'platzhalter' => __( 'Name oder Jahrgang suchen', 'lsg-bestenliste' ),
+			'ehemalig'    => __( 'ehemalig', 'lsg-bestenliste' ),
+			'keine'       => __( 'Kein Sportler gefunden', 'lsg-bestenliste' ),
+			'waehlen'     => __( 'Bitte einen Sportler aus der Liste wählen.', 'lsg-bestenliste' ),
+		)
+	);
+
+	/*
 	 * Die beiden Skripte sind Zugaben, keine Voraussetzungen (Plan 6.9): sie
 	 * hängen sich an fertige Formulare, die ohne sie vollständig funktionieren.
 	 * Deshalb auch keine Abhängigkeit auf jQuery und kein Build-Schritt – zwei

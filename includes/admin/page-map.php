@@ -602,7 +602,7 @@ function lsg_bl_map_formular_anzeigen( $action ) {
 		function () use ( $w ) {
 			// Dasselbe Select wie im Bestenlisten-Formular – eine
 			// Implementierung, nicht zwei.
-			lsg_bl_map_athleten_select( (int) $w['athletes_id'] );
+			lsg_bl_athleten_select( (int) $w['athletes_id'], 'athletes_id', 'lsg-bl-map-athlet' );
 			printf(
 				'<p class="description">%s</p>',
 				esc_html__( 'Auf diesen Sportler zeigt die Regel. Fehlt jemand, wird er nicht hier angelegt.', 'lsg-bestenliste' )
@@ -737,45 +737,6 @@ function lsg_bl_map_formular_anzeigen( $action ) {
 	);
 
 	echo '</form>';
-}
-
-/**
- * Das Athleten-Select des Regelformulars.
- *
- * Eigene Funktion nur wegen des Feldnamens (`athletes_id` statt `athlet`) –
- * die Gruppierung kommt aus derselben Abfrage wie im Bestenlisten-Formular.
- *
- * @param int $gewaehlt athletes_id.
- * @return void
- */
-function lsg_bl_map_athleten_select( $gewaehlt ) {
-	$gruppen = lsg_bl_athleten_gruppiert();
-
-	echo '<select name="athletes_id" id="lsg-bl-map-athlet">';
-	printf( '<option value="">%s</option>', esc_html__( '— bitte wählen —', 'lsg-bestenliste' ) );
-
-	$labels = array(
-		'aktiv'    => __( 'Aktiv', 'lsg-bestenliste' ),
-		'ehemalig' => __( 'Ehemalige', 'lsg-bestenliste' ),
-	);
-
-	foreach ( $labels as $key => $label ) {
-		if ( empty( $gruppen[ $key ] ) ) {
-			continue;
-		}
-		printf( '<optgroup label="%s">', esc_attr( $label ) );
-		foreach ( $gruppen[ $key ] as $a ) {
-			printf(
-				'<option value="%1$d"%2$s>%3$s</option>',
-				(int) $a['id'],
-				selected( (int) $gewaehlt, (int) $a['id'], false ),
-				esc_html( lsg_bl_athlet_label( $a ) )
-			);
-		}
-		echo '</optgroup>';
-	}
-
-	echo '</select>';
 }
 
 /* -------------------------------------------------------------------------

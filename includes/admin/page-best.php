@@ -1026,7 +1026,9 @@ function lsg_bl_formularzeile( $label, $id, $fehler, $inhalt ) {
 function lsg_bl_athleten_select( $gewaehlt, $name = 'athlet', $id = 'lsg-bl-athlet', $ausser = 0 ) {
 	$gruppen = lsg_bl_athleten_gruppiert();
 
-	printf( '<select name="%1$s" id="%2$s">', esc_attr( $name ), esc_attr( $id ) );
+	// `lsg-bl-athletwahl` ist der Anker für admin-athletwahl.js: das Skript
+	// setzt ein Suchfeld davor. Ohne JavaScript bleibt das Select, wie es ist.
+	printf( '<select name="%1$s" id="%2$s" class="lsg-bl-athletwahl">', esc_attr( $name ), esc_attr( $id ) );
 	printf( '<option value="">%s</option>', esc_html__( '— bitte wählen —', 'lsg-bestenliste' ) );
 
 	$labels = array(
@@ -1047,10 +1049,11 @@ function lsg_bl_athleten_select( $gewaehlt, $name = 'athlet', $id = 'lsg-bl-athl
 			// gleiche Namen, und aus ihm wird die Altersklasse gerechnet. Wer
 			// ihn im Dropdown sieht, erkennt eine Fehlauswahl sofort.
 			printf(
-				'<option value="%1$d"%2$s>%3$s</option>',
+				'<option value="%1$d"%2$s%4$s>%3$s</option>',
 				(int) $a['id'],
 				selected( (int) $gewaehlt, (int) $a['id'], false ),
-				esc_html( lsg_bl_athlet_label( $a ) )
+				esc_html( lsg_bl_athlet_label( $a ) ),
+				'ehemalig' === $key ? ' data-ehemalig="1"' : ''
 			);
 		}
 		echo '</optgroup>';

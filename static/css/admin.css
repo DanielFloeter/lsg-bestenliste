@@ -502,6 +502,16 @@
 	padding: .4em .8em;
 }
 
+/*
+ * Das Suchfeld vor jedem Sportler-Select. Die Trefferliste haengt am body und
+ * bekommt Rahmen und Farben von WordPress; hier steht nur die Hoehe.
+ */
+.lsg-bl-athletsuche-liste.ui-autocomplete {
+	max-height: 20em;
+	overflow-x: hidden;
+	overflow-y: auto;
+}
+
 /* Die Vorschau beim Zusammenfuehren hat bis zu sieben Spalten (14). */
 .lsg-bl-mergetabelle {
 	max-width: 64em;

@@ -5253,3 +5253,15 @@ weiterhin findet. Die Regel ist vorausgewählt und abwählbar.
 Neue Werte für `aktion`: `best_umhaengen`, `win_umhaengen`, `regel_insert`,
 `regel_umhaengen`, `regel_delete`. Gelöschte Zeilen stehen vollständig in der
 Meldung. Beim Zusammenführen bringt jede Log-Zeile ihre eigene Distanz mit.
+
+### 14.3 Suchfeld statt Dropdown
+
+Vor jedem Sportler-Select (Bestenliste, Gesamtsiege, Zuordnungen,
+Zusammenführen) steht ein Suchfeld: `static/js/admin-athletwahl.js`, auf Basis
+des Autocomplete, das WordPress mitliefert. Gesucht wird in Nachname, Vorname
+und Jahrgang, auch mitten im Wort und ohne Umlaute. Aktive und Ehemalige stehen
+in einer Liste.
+
+⚠ Das Select bleibt im Formular und trägt den Wert. Abgeschickt wird immer eine
+`athletes_id`, nie der getippte Text; ohne JavaScript steht das Select mit
+seinen zwei Gruppen da.
