@@ -93,7 +93,6 @@ class P3_P4_Test extends TestCase {
 				'born'        => 1961,
 				'vorname'     => 'wolfram',
 				'nachname'    => 'pfeiffer',
-				'modus'       => 'feld',
 				'aktiv'       => 1,
 			),
 			array(
@@ -102,7 +101,6 @@ class P3_P4_Test extends TestCase {
 				'born'        => 1943,
 				'vorname'     => 'harry',
 				'nachname'    => '',
-				'modus'       => 'feld',
 				'aktiv'       => 1,
 			),
 			array(
@@ -111,7 +109,6 @@ class P3_P4_Test extends TestCase {
 				'born'        => 1955,
 				'vorname'     => 'gudrun',
 				'nachname'    => '',
-				'modus'       => 'egal',
 				'aktiv'       => 1,
 			),
 		);
@@ -435,7 +432,7 @@ class P3_P4_Test extends TestCase {
 		$this->assertSame( 377, $a['athletes_id'] );
 		$this->assertSame( 'exakt', $a['match_type'] );
 
-		// Vertauscht und mit fremdem Nachnamen: dafür ist modus 'egal' da.
+		// Vertauscht und mit fremdem Nachnamen: Stufe 5.
 		$this->assertSame( 377, $b['athletes_id'] );
 		$this->assertSame( 'regel', $b['match_type'] );
 		$this->assertSame( 377, $c['athletes_id'] );
@@ -476,6 +473,84 @@ class P3_P4_Test extends TestCase {
 		$this->assertSame( 'exakt', $r['match_type'] );
 	}
 
+	/**
+	 * Leppert-Saumer steht in race result (Event 436759) als „Lothar Leppert".
+	 *
+	 * @return array{0:array,1:array} Athleten und Regeln.
+	 */
+	private function leppert() {
+		$athleten   = $this->athleten();
+		$athleten[] = array(
+			'id'        => 239,
+			'name'      => 'Leppert-Saumer',
+			'firstname' => 'Lothar',
+			'born'      => 1957,
+			'cat'       => 'm',
+			'active'    => '1',
+		);
+		$regeln     = $this->regeln();
+		$regeln[]   = array(
+			'id'          => 5,
+			'athletes_id' => 239,
+			'born'        => 1957,
+			'vorname'     => 'lothar',
+			'nachname'    => 'leppert',
+			'aktiv'       => 1,
+		);
+		return array( $athleten, $regeln );
+	}
+
+	public function test_stufe5_regel_mit_vertauschten_feldern() {
+		list( $athleten, $regeln ) = $this->leppert();
+
+		$split = lsg_bl_name_splitten( 'Lothar Leppert' );
+		$r     = lsg_bl_p3_zuordnen( $this->zeile( $split['nachname'], $split['vorname'], 1957 ), $athleten, $regeln );
+		$this->assertSame( 239, $r['athletes_id'] );
+		$this->assertSame( 'regel', $r['match_type'] );
+		$this->assertSame( array( 5 ), $r['regeln'] );
+
+		$r = lsg_bl_p3_zuordnen( $this->zeile_ak( 'Lothar', 'Leppert', 1952, 1961 ), $athleten, $regeln );
+		$this->assertSame( 239, $r['athletes_id'] );
+		$this->assertSame( 'regel_ak', $r['match_type'] );
+
+		// Jahrgang und beide Namen bleiben Pflicht.
+		$r = lsg_bl_p3_zuordnen( $this->zeile( 'Lothar', 'Leppert', 1958 ), $athleten, $regeln );
+		$this->assertSame( 0, $r['athletes_id'] );
+		$r = lsg_bl_p3_zuordnen( $this->zeile( 'Lothar', 'Meier', 1957 ), $athleten, $regeln );
+		$this->assertSame( 0, $r['athletes_id'] );
+	}
+
+	public function test_stufe5_nachrangig_zu_den_stammdaten() {
+		// Ein Sportler, der wirklich so heißt, geht der verdrehten Regel vor.
+		list( $athleten, $regeln ) = $this->leppert();
+		$athleten[] = array(
+			'id'        => 600,
+			'name'      => 'Leppert',
+			'firstname' => 'Lothar',
+			'born'      => 1957,
+			'cat'       => 'm',
+			'active'    => '1',
+		);
+		$r = lsg_bl_p3_zuordnen( $this->zeile( 'Lothar', 'Leppert', 1957 ), $athleten, $regeln );
+		$this->assertSame( 600, $r['athletes_id'] );
+		$this->assertSame( 'vertauscht', $r['match_type'] );
+	}
+
+	public function test_stufe5_zwei_regeln_bleiben_mehrdeutig() {
+		list( $athleten, $regeln ) = $this->leppert();
+		$regeln[] = array(
+			'id'          => 6,
+			'athletes_id' => 337,
+			'born'        => 1957,
+			'vorname'     => 'lothar',
+			'nachname'    => '',
+			'aktiv'       => 1,
+		);
+		$r = lsg_bl_p3_zuordnen( $this->zeile( 'Lothar', 'Leppert', 1957 ), $athleten, $regeln );
+		$this->assertSame( 0, $r['athletes_id'] );
+		$this->assertSame( 'mehrdeutig', $r['match_type'] );
+	}
+
 	public function test_regel_greift_erst_nach_dem_exakten_treffer() {
 		// Wo der Name ohnehin exakt passt, kommt die Regel nicht zum Zug –
 		// das begrenzt den Schaden einer breiten Regel wie `harry` + 1943.
@@ -491,7 +566,6 @@ class P3_P4_Test extends TestCase {
 			'born'        => 1943,
 			'vorname'     => 'harry',
 			'nachname'    => '',
-			'modus'       => 'feld',
 			'aktiv'       => 1,
 		);
 
@@ -520,7 +594,6 @@ class P3_P4_Test extends TestCase {
 				'born'        => 1943,
 				'vorname'     => '',
 				'nachname'    => '',
-				'modus'       => 'feld',
 				'aktiv'       => 1,
 			),
 		);

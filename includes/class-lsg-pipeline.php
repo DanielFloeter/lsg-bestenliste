@@ -459,10 +459,9 @@ function lsg_bl_import_vorbelegung( array $disc, $contest_id ) {
  *   born      immer Pflicht – keine Regel ohne Jahrgang
  *   vorname / nachname   beschreiben die QUELLE, nicht lsg_athlete;
  *                        leeres Feld = beliebig; normalisiert gespeichert
- *   modus 'feld'  Vorname gegen Vornamensfeld, Nachname gegen Nachnamensfeld
- *   modus 'egal'  jedes gesetzte Token muss in EINEM der beiden Felder
- *                 vorkommen, egal in welchem – deckt vertauschte Spalten ab
- *                 und den Fall, dass der Splitter danebengegriffen hat
+ *
+ * Verglichen wird feldweise. Vertauschte Vor- und Nachnamen deckt Stufe 5 in
+ * lsg_bl_p3_zuordnen() ab: sie ruft diese Funktion mit getauschten Werten auf.
  *
  * @param array  $regel        Zeile aus lsg_athlete_map.
  * @param string $vorname_norm Normalisierter Vorname der Quelle.
@@ -472,7 +471,6 @@ function lsg_bl_import_vorbelegung( array $disc, $contest_id ) {
 function lsg_bl_regel_trifft( array $regel, $vorname_norm, $nachname_norm ) {
 	$r_vor  = isset( $regel['vorname'] ) ? (string) $regel['vorname'] : '';
 	$r_nach = isset( $regel['nachname'] ) ? (string) $regel['nachname'] : '';
-	$modus  = isset( $regel['modus'] ) ? (string) $regel['modus'] : 'feld';
 
 	// Eine Regel ohne beide Namen zieht jeden Läufer dieses Jahrgangs an sich.
 	// Sie kann gar nicht erst angelegt werden (lsg_bl_regel_gueltig()); hier
@@ -481,20 +479,6 @@ function lsg_bl_regel_trifft( array $regel, $vorname_norm, $nachname_norm ) {
 		return false;
 	}
 
-	if ( 'egal' === $modus ) {
-		$felder = array( $vorname_norm, $nachname_norm );
-		foreach ( array( $r_vor, $r_nach ) as $token ) {
-			if ( '' === $token ) {
-				continue;
-			}
-			if ( ! in_array( $token, $felder, true ) ) {
-				return false;
-			}
-		}
-		return true;
-	}
-
-	// modus 'feld'
 	if ( '' !== $r_vor && $r_vor !== $vorname_norm ) {
 		return false;
 	}
@@ -541,6 +525,7 @@ function lsg_bl_regel_gueltig( array $regel ) {
  *   2  Zuordnungsregel aus lsg_athlete_map                → `regel`
  *   3  normalisierter Name + born                         → `normalisiert`
  *   4  wie 3, Vor- und Nachname vertauscht                → `vertauscht`
+ *   5  wie 2, Vor- und Nachname vertauscht                → `regel`
  *   –  mehrere Treffer                                    → `mehrdeutig`
  *   –  kein Treffer                                       → `offen`
  *
@@ -668,45 +653,56 @@ function lsg_bl_p3_zuordnen( array $zeile, array $athleten, array $regeln ) {
 	}
 
 	/* --- Stufe 2: Zuordnungsregel -------------------------------------- */
-	$regel_treffer = array();
-	foreach ( $regeln as $r ) {
-		if ( ! $passt( $r['born'] ) ) {
-			continue;
+	//
+	// Als Funktion, weil Stufe 5 dieselbe Prüfung mit vertauschten Feldern
+	// wiederholt. Rückgabe null heißt: keine Regel trifft.
+	$regel_suchen = function ( $vor_norm, $nach_norm ) use ( $regeln, $passt, $typ, $offen ) {
+		$regel_treffer = array();
+		foreach ( $regeln as $r ) {
+			if ( ! $passt( $r['born'] ) ) {
+				continue;
+			}
+			if ( isset( $r['aktiv'] ) && ! $r['aktiv'] ) {
+				continue;
+			}
+			if ( lsg_bl_regel_trifft( $r, $vor_norm, $nach_norm ) ) {
+				$regel_treffer[ (int) $r['id'] ] = (int) $r['athletes_id'];
+			}
 		}
-		if ( isset( $r['aktiv'] ) && ! $r['aktiv'] ) {
-			continue;
-		}
-		if ( lsg_bl_regel_trifft( $r, $q_vor_norm, $q_nach_norm ) ) {
-			$regel_treffer[ (int) $r['id'] ] = (int) $r['athletes_id'];
-		}
-	}
 
-	// Mehrere Regeln auf DENSELBEN Sportler sind dagegen harmlos: das Ergebnis
-	// ist dasselbe, egal welche greift (so auch lsg_bl_map_kollisionen()). Nach
-	// dem Zusammenführen zweier Sportler kommt das regulär vor.
-	if ( count( array_unique( $regel_treffer ) ) > 1 ) {
-		// ⚠ Zwei Regeln, die dieselbe Zeile treffen, sind ein Fehler, keine
-		// Auswahlfrage. Sonst entscheidet die Sortierreihenfolge der
-		// Datenbank darüber, wem ein Ergebnis gutgeschrieben wird – und das
-		// fällt niemandem auf.
-		$ids = array_keys( $regel_treffer );
-		return $offen(
-			sprintf(
-				'Keine Zuordnung möglich – Regeln #%s treffen beide zu',
-				implode( ' und #', $ids )
-			),
-			'mehrdeutig',
-			$ids
-		);
-	}
-	if ( $regel_treffer ) {
-		$ids = array_keys( $regel_treffer );
-		return array(
-			'athletes_id' => (int) reset( $regel_treffer ),
-			'match_type'  => $typ( 'regel' ),
-			'meldung'     => '',
-			'regeln'      => $ids,
-		);
+		// Mehrere Regeln auf DENSELBEN Sportler sind dagegen harmlos: das Ergebnis
+		// ist dasselbe, egal welche greift (so auch lsg_bl_map_kollisionen()). Nach
+		// dem Zusammenführen zweier Sportler kommt das regulär vor.
+		if ( count( array_unique( $regel_treffer ) ) > 1 ) {
+			// ⚠ Zwei Regeln, die dieselbe Zeile treffen, sind ein Fehler, keine
+			// Auswahlfrage. Sonst entscheidet die Sortierreihenfolge der
+			// Datenbank darüber, wem ein Ergebnis gutgeschrieben wird – und das
+			// fällt niemandem auf.
+			$ids = array_keys( $regel_treffer );
+			return $offen(
+				sprintf(
+					'Keine Zuordnung möglich – Regeln #%s treffen beide zu',
+					implode( ' und #', $ids )
+				),
+				'mehrdeutig',
+				$ids
+			);
+		}
+		if ( $regel_treffer ) {
+			$ids = array_keys( $regel_treffer );
+			return array(
+				'athletes_id' => (int) reset( $regel_treffer ),
+				'match_type'  => $typ( 'regel' ),
+				'meldung'     => '',
+				'regeln'      => $ids,
+			);
+		}
+		return null;
+	};
+
+	$per_regel = $regel_suchen( $q_vor_norm, $q_nach_norm );
+	if ( null !== $per_regel ) {
+		return $per_regel;
 	}
 
 	/* --- Stufe 3: normalisiert ----------------------------------------- */
@@ -778,6 +774,18 @@ function lsg_bl_p3_zuordnen( array $zeile, array $athleten, array $regeln ) {
 			),
 			'mehrdeutig'
 		);
+	}
+
+	/* --- Stufe 5: Zuordnungsregel mit vertauschten Feldern -------------- */
+	//
+	// Anlass ist race result, Event 436759: „Lothar Leppert" ohne Komma und
+	// ohne Großschreibung wird zu Nachname „Lothar", Vorname „Leppert". Die
+	// Stammdaten führen „Leppert-Saumer", also hilft nur die Regel
+	// `lothar` + `leppert` – und die traf feldweise nicht. Zuletzt,
+	// damit jede Belegung, die die Quelle nennt, Vorrang behält.
+	$per_regel = $regel_suchen( $q_nach_norm, $q_vor_norm );
+	if ( null !== $per_regel ) {
+		return $per_regel;
 	}
 
 	return $offen(

@@ -3,12 +3,11 @@
  * Admin-Seite „Zuordnungen": die Regeln aus `lsg_athlete_map` pflegen
  * (Plan 6.2, 6.5.3).
  *
- * Wozu die Seite da ist: P3 ordnet eine Ergebniszeile in drei Stufen einem
- * Athleten zu – exakter Treffer, Regel, normalisierter Name. Die zweite
- * Stufe ist die einzige, die ein Mensch beeinflussen kann, und sie ist die
- * Antwort auf zwei Lagen, die in echten Ergebnislisten dauernd vorkommen:
- * eine Schreibweise, die es in `lsg_athlete` nicht gibt („Harry" statt
- * „Harald"), und eine Quelle, die Vor- und Nachname vertauscht.
+ * Wozu die Seite da ist: P3 ordnet eine Ergebniszeile in mehreren Stufen einem
+ * Athleten zu (siehe lsg_bl_p3_zuordnen()). Die Regeln sind der Teil, den ein
+ * Mensch beeinflussen kann, und sie sind die Antwort auf eine Schreibweise,
+ * die es in `lsg_athlete` nicht gibt („Harry" statt „Harald"). Vertauschte
+ * Vor- und Nachnamen erkennt P3 selbst, auch bei Regeln.
  *
  * ⚠ Diese Seite ist der Ort, an dem eine Regelkollision SICHTBAR wird. Zwei
  * Regeln, die dieselbe Zeile treffen können, sind ein Fehler und keine
@@ -65,7 +64,6 @@ function lsg_bl_admin_map_post() {
 		'born'        => isset( $_POST['born'] ) ? (int) $_POST['born'] : 0,
 		'vorname'     => isset( $_POST['vorname'] ) ? sanitize_text_field( wp_unslash( $_POST['vorname'] ) ) : '',
 		'nachname'    => isset( $_POST['nachname'] ) ? sanitize_text_field( wp_unslash( $_POST['nachname'] ) ) : '',
-		'modus'       => isset( $_POST['modus'] ) ? sanitize_key( wp_unslash( $_POST['modus'] ) ) : 'feld',
 		'aktiv'       => ! empty( $_POST['aktiv'] ),
 		'notiz'       => isset( $_POST['notiz'] ) ? sanitize_text_field( wp_unslash( $_POST['notiz'] ) ) : '',
 	);
@@ -80,7 +78,6 @@ function lsg_bl_admin_map_post() {
 		'born'        => $eingabe['born'],
 		'vorname'     => $eingabe['vorname'],
 		'nachname'    => $eingabe['nachname'],
-		'modus'       => $eingabe['modus'],
 		'aktiv'       => $eingabe['aktiv'] ? '1' : '',
 		'notiz'       => $eingabe['notiz'],
 	);
@@ -274,13 +271,7 @@ function lsg_bl_map_regeltext( array $r ) {
 		return 'leere Regel';
 	}
 
-	$satz = implode( ', ', $teile );
-
-	if ( 'egal' === $r['modus'] ) {
-		$satz .= ' (egal in welchem Feld)';
-	}
-
-	return $satz;
+	return implode( ', ', $teile );
 }
 
 /**
@@ -308,7 +299,7 @@ function lsg_bl_map_liste_anzeigen() {
 	printf(
 		'<p class="description">%s</p>',
 		esc_html__(
-			'Eine Regel sagt: „wenn in einer Ergebnisliste dieser Name mit diesem Jahrgang steht, ist das dieser Sportler." Gebraucht wird sie für Schreibweisen, die es in den Stammdaten nicht gibt – „Harry" statt „Harald" –, und für Quellen, die Vor- und Nachname vertauschen.',
+			'Eine Regel sagt: „wenn in einer Ergebnisliste dieser Name mit diesem Jahrgang steht, ist das dieser Sportler." Gebraucht wird sie für Schreibweisen, die es in den Stammdaten nicht gibt – „Harry" statt „Harald". Vertauschte Vor- und Nachnamen erkennt der Import von selbst, auch bei Regeln.',
 			'lsg-bestenliste'
 		)
 	);
@@ -518,7 +509,6 @@ function lsg_bl_map_formular_anzeigen( $action ) {
 		'born'        => 0,
 		'vorname'     => '',
 		'nachname'    => '',
-		'modus'       => 'feld',
 		'aktiv'       => true,
 		'notiz'       => '',
 	);
@@ -543,14 +533,13 @@ function lsg_bl_map_formular_anzeigen( $action ) {
 			'born'        => (int) $regel['born'],
 			'vorname'     => (string) $regel['vorname'],
 			'nachname'    => (string) $regel['nachname'],
-			'modus'       => (string) $regel['modus'],
 			'aktiv'       => ! empty( $regel['aktiv'] ),
 			'notiz'       => (string) $regel['notiz'],
 		);
 	}
 
 	// Die Query hat Vorrang – nach einem Fehlversuch steht dort die Eingabe.
-	foreach ( array( 'athletes_id', 'born', 'vorname', 'nachname', 'modus', 'notiz' ) as $k ) {
+	foreach ( array( 'athletes_id', 'born', 'vorname', 'nachname', 'notiz' ) as $k ) {
 		if ( isset( $_GET[ $k ] ) ) {
 			$roh     = sanitize_text_field( wp_unslash( $_GET[ $k ] ) );
 			$w[ $k ] = in_array( $k, array( 'athletes_id', 'born' ), true ) ? (int) $roh : $roh;
@@ -563,7 +552,7 @@ function lsg_bl_map_formular_anzeigen( $action ) {
 	$athlet = $w['athletes_id'] > 0 ? lsg_bl_athlet( $w['athletes_id'] ) : null;
 
 	$angefasst = false;
-	foreach ( array( 'athletes_id', 'vorname', 'nachname', 'born', 'modus' ) as $k ) {
+	foreach ( array( 'athletes_id', 'vorname', 'nachname', 'born' ) as $k ) {
 		if ( isset( $_GET[ $k ] ) ) {
 			$angefasst = true;
 		}
@@ -670,27 +659,6 @@ function lsg_bl_map_formular_anzeigen( $action ) {
 					)
 				);
 			}
-		}
-	);
-
-	/* Modus */
-	lsg_bl_formularzeile(
-		__( 'Vergleich', 'lsg-bestenliste' ),
-		'lsg-bl-map-modus',
-		isset( $fehler['modus'] ) ? $fehler['modus'] : '',
-		function () use ( $w ) {
-			foreach ( lsg_bl_map_modi() as $key => $text ) {
-				printf(
-					'<p><label><input type="radio" name="modus" value="%1$s"%2$s> %3$s</label></p>',
-					esc_attr( $key ),
-					checked( $w['modus'], $key, false ),
-					esc_html( $text )
-				);
-			}
-			printf(
-				'<p class="description">%s</p>',
-				esc_html__( '„egal welches Feld" ist für Quellen, die Vor- und Nachname vertauschen. Es fasst die Regel weiter – im Zweifel feldweise.', 'lsg-bestenliste' )
-			);
 		}
 	);
 

@@ -485,7 +485,7 @@ function lsg_bl_map_alle( $s = '' ) {
 		return array();
 	}
 
-	$sql = "SELECT m.id, m.athletes_id, m.born, m.vorname, m.nachname, m.modus, m.aktiv, m.notiz,
+	$sql = "SELECT m.id, m.athletes_id, m.born, m.vorname, m.nachname, m.aktiv, m.notiz,
 	               a.name, a.firstname, a.born AS athlet_born, a.cat, a.active
 	          FROM {$t_map} m
 	          LEFT JOIN {$t_athlete} a ON a.id = m.athletes_id";
@@ -527,7 +527,7 @@ function lsg_bl_map_zeile( $id ) {
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.NotPrepared
 	$row = $wpdb->get_row(
 		$wpdb->prepare(
-			"SELECT id, athletes_id, born, vorname, nachname, modus, aktiv, notiz FROM {$t} WHERE id = %d",
+			"SELECT id, athletes_id, born, vorname, nachname, aktiv, notiz FROM {$t} WHERE id = %d",
 			$id
 		),
 		ARRAY_A
@@ -563,11 +563,10 @@ function lsg_bl_map_speichern( array $w ) {
 		'born'        => (int) $w['born'],
 		'vorname'     => (string) $w['vorname'],
 		'nachname'    => (string) $w['nachname'],
-		'modus'       => (string) $w['modus'],
 		'aktiv'       => empty( $w['aktiv'] ) ? 0 : 1,
 		'notiz'       => (string) $w['notiz'],
 	);
-	$formate = array( '%d', '%d', '%s', '%s', '%s', '%d', '%s' );
+	$formate = array( '%d', '%d', '%s', '%s', '%d', '%s' );
 
 	$id = isset( $w['id'] ) ? (int) $w['id'] : 0;
 

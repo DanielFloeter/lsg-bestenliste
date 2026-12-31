@@ -21,14 +21,13 @@ class Namenswechsel_Test extends TestCase {
 		);
 	}
 
-	private function regel( $id, $athlet, $nachname, $vorname = 'eva', $born = 1980, $aktiv = 1, $modus = 'feld' ) {
+	private function regel( $id, $athlet, $nachname, $vorname = 'eva', $born = 1980, $aktiv = 1 ) {
 		return array(
 			'id'          => $id,
 			'athletes_id' => $athlet,
 			'born'        => $born,
 			'vorname'     => $vorname,
 			'nachname'    => $nachname,
-			'modus'       => $modus,
 			'aktiv'       => $aktiv,
 			'notiz'       => '',
 		);

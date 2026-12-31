@@ -681,18 +681,6 @@ function lsg_bl_ak_satz( $ak, array $athlet, $jahr ) {
  * ---------------------------------------------------------------------- */
 
 /**
- * Die Modi einer Zuordnungsregel, mit dem Satz, der sie erklärt.
- *
- * @return array<string,string>
- */
-function lsg_bl_map_modi() {
-	return array(
-		'feld' => 'feldweise – Vorname gegen Vorname, Nachname gegen Nachname',
-		'egal' => 'egal welches Feld – die Quelle hat Vor- und Nachname vertauscht',
-	);
-}
-
-/**
  * Eine Regeleingabe prüfen.
  *
  * ⚠ **Eine Regel ohne Vor- UND Nachname wird abgelehnt** (Plan 6.5.3). Sie
@@ -713,7 +701,6 @@ function lsg_bl_map_pruefen( array $eingabe, $athlet ) {
 		'born'        => isset( $eingabe['born'] ) ? (int) $eingabe['born'] : 0,
 		'vorname'     => lsg_bl_text_normalisieren( isset( $eingabe['vorname'] ) ? $eingabe['vorname'] : '' ),
 		'nachname'    => lsg_bl_text_normalisieren( isset( $eingabe['nachname'] ) ? $eingabe['nachname'] : '' ),
-		'modus'       => isset( $eingabe['modus'] ) ? (string) $eingabe['modus'] : 'feld',
 		'aktiv'       => empty( $eingabe['aktiv'] ) ? 0 : 1,
 		'notiz'       => trim( (string) ( isset( $eingabe['notiz'] ) ? $eingabe['notiz'] : '' ) ),
 	);
@@ -727,10 +714,6 @@ function lsg_bl_map_pruefen( array $eingabe, $athlet ) {
 	if ( '' === $werte['vorname'] && '' === $werte['nachname'] ) {
 		$fehler['nachname'] = 'Eine Regel braucht mindestens Vor- oder Nachnamen. Nur mit dem Jahrgang '
 			. 'würde sie jeden LSG-Läufer dieses Jahrgangs auf diesen Sportler ziehen.';
-	}
-
-	if ( ! array_key_exists( $werte['modus'], lsg_bl_map_modi() ) ) {
-		$fehler['modus'] = 'Diesen Modus gibt es nicht.';
 	}
 
 	// Der Jahrgang darf leer bleiben (dann gilt die Regel für jeden), muss
@@ -820,9 +803,9 @@ function lsg_bl_map_kollisionen( array $regeln ) {
  * Können diese zwei Regeln dieselbe Ergebniszeile treffen?
  *
  * Ein leeres Feld heißt „beliebig" (Plan 6.5.3) und überschneidet sich mit
- * jedem Wert. Bei `modus = 'egal'` ist zusätzlich die vertauschte Belegung
- * möglich – die Regel trifft, wenn jedes ihrer nicht-leeren Token irgendwo
- * im Namen der Zeile vorkommt.
+ * jedem Wert. Dass P3 Regeln zuletzt auch mit vertauschten Feldern prüft,
+ * ändert hier nichts: dann sind beide Regeln vertauscht, und trifft eine
+ * schon in der genannten Belegung, hat sie Vorrang.
  *
  * @param array $a Erste Regel.
  * @param array $b Zweite Regel.
@@ -835,25 +818,7 @@ function lsg_bl_map_ueberschneidung( array $a, array $b ) {
 		return false;
 	}
 
-	$egal = ( 'egal' === $a['modus'] || 'egal' === $b['modus'] );
-
-	if ( $egal ) {
-		// Bei 'egal' ist die Feldzuordnung offen. Kollidieren können die
-		// beiden Regeln dann immer, sobald sich ihre Token-Mengen vertragen –
-		// also wenn keine der beiden ein Token verlangt, das die andere an
-		// derselben Stelle ausschließt. Weil 'egal' die Stelle gar nicht
-		// festlegt, bleibt nur: haben sie überhaupt ein gemeinsames Token
-		// oder ein leeres Feld?
-		$ta = array_values( array_filter( array( $a['vorname'], $a['nachname'] ) ) );
-		$tb = array_values( array_filter( array( $b['vorname'], $b['nachname'] ) ) );
-
-		// Eine Zeile muss alle Token beider Regeln erfüllen. Bei zwei
-		// Namensfeldern gehen höchstens zwei verschiedene Token auf.
-		$zusammen = array_values( array_unique( array_merge( $ta, $tb ) ) );
-		return count( $zusammen ) <= 2;
-	}
-
-	// modus 'feld': Feld für Feld vergleichen. Leer = beliebig.
+	// Feld für Feld vergleichen. Leer = beliebig.
 	foreach ( array( 'vorname', 'nachname' ) as $feld ) {
 		$va = (string) $a[ $feld ];
 		$vb = (string) $b[ $feld ];

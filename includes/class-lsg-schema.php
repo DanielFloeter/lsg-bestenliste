@@ -58,8 +58,9 @@ function lsg_bl_install_schema() {
 	$t_run = lsg_bl_table( 'lsg_import_run' );
 	$t_log = lsg_bl_table( 'lsg_import_log' );
 
-	// Mapping 2 von 2: Zuordnungsregeln. Leeres Feld = beliebig,
-	// modus 'egal' = feldunabhängiger Vergleich (Plan 6.5.3).
+	// Mapping 2 von 2: Zuordnungsregeln. Leeres Feld = beliebig.
+	// modus wird nicht mehr gelesen: der Import prüft jede Regel zuletzt auch
+	// mit vertauschten Feldern. Die Spalte bleibt nur für den Bestand stehen.
 	// born bekommt bewusst kein DEFAULT – der Jahrgang ist Pflicht, ein
 	// Vorgabewert lädt nur dazu ein, ihn wegzulassen.
 	$sql = "CREATE TABLE {$t_map} (
@@ -245,7 +246,6 @@ function lsg_bl_seed_athlete_map() {
 			'born'        => 1961,
 			'vorname'     => 'wolfram',
 			'nachname'    => 'pfeiffer',
-			'modus'       => 'feld',
 			'notiz'       => 'Schreibweise des Nachnamens weicht in den Listen ab',
 			'erwartet'    => 'pfeiffer',
 		),
@@ -254,7 +254,6 @@ function lsg_bl_seed_athlete_map() {
 			'born'        => 1943,
 			'vorname'     => 'harry',
 			'nachname'    => '',
-			'modus'       => 'feld',
 			'notiz'       => 'Nachname variiert; Vorname + Jahrgang sind im Verein eindeutig',
 			'erwartet'    => 'van wees',
 		),
@@ -263,7 +262,6 @@ function lsg_bl_seed_athlete_map() {
 			'born'        => 1955,
 			'vorname'     => 'gudrun',
 			'nachname'    => '',
-			'modus'       => 'egal',
 			'notiz'       => 'Vor- und Nachname in der Quelle vertauscht',
 			'erwartet'    => 'schlippe schrieber',
 		),
@@ -316,12 +314,11 @@ function lsg_bl_seed_athlete_map() {
 				'born'        => $r['born'],
 				'vorname'     => $r['vorname'],
 				'nachname'    => $r['nachname'],
-				'modus'       => $r['modus'],
 				'aktiv'       => 1,
 				'notiz'       => $r['notiz'],
 				'user_id'     => 0,
 			),
-			array( '%d', '%d', '%d', '%s', '%s', '%s', '%d', '%s', '%d' )
+			array( '%d', '%d', '%d', '%s', '%s', '%d', '%s', '%d' )
 		);
 
 		$meldungen[] = array(

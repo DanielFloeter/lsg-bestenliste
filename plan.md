@@ -1345,10 +1345,12 @@ erster Treffer gewinnt:
 | 1 | `name` + `firstname` + `born` exakt (case-insensitive) | `exakt` |
 | 2 | Zuordnungsregel aus `lsg_athlete_map` (s.u.) | `regel` |
 | 3 | normalisierter Name + `born` (Umlaute, Bindestriche, Groß/Klein egal) | `normalisiert` |
+| 4 | wie 3, Vor- und Nachname vertauscht | `vertauscht` |
+| 5 | wie 2, Vor- und Nachname vertauscht | `regel` |
 | – | mehrere Regeln treffen | `mehrdeutig` → nicht importieren |
 | – | kein Treffer | `offen` → nicht importieren |
 
-Eine vierte Stufe „ähnlicher Name, wahrscheinlich dieselbe Person" gibt es
+Eine Stufe „ähnlicher Name, wahrscheinlich dieselbe Person" gibt es
 bewusst **nicht**. Entweder die Zuordnung ist eindeutig – über den Namen, eine
 Regel oder die Normalisierung – oder die Zeile wird nicht importiert. Ein
 „wahrscheinlich" hätte niemand bestätigt, ohne es doch von Hand zu prüfen.
@@ -1383,7 +1385,7 @@ Die drei bekannten Fälle zeigen, warum eine reine Alias-Tabelle
 |---|---|---|---|
 | `171` | `Dr. Pfeiffer`, Wolfram, 1961 | Vorname `wolfram` **und** Nachname `pfeiffer` **und** Jg. 1961 | der Normalfall: beide Felder gesetzt – die Quelle schreibt „Pfeiffer", die Datenbank „Dr. Pfeiffer" |
 | `183` | `van Wees`, Harry, 1943 | Vorname `harry` **und** Jg. 1943 | **kein Nachname** – der variiert in den Listen |
-| `377` | `Schlippe-Schrieber`, Gudrun, 1955 | `gudrun` als Vor- **oder** Nachname **und** Jg. 1955 | Felder sind in der Quelle vertauscht |
+| `377` | `Schlippe-Schrieber`, Gudrun, 1955 | Vorname `gudrun` **und** Jg. 1955 | Felder sind in der Quelle vertauscht – das fängt Stufe 5 auf |
 
 ⚠ Die IDs sind gegen `assets/lsg_athlete.sql` geprüft (2026-08-31). Ein
 früherer Entwurf nannte hier `337` – das ist *Österle, Hans-Jörg, 1967, m* und
@@ -1392,8 +1394,7 @@ jede `athletes_id` einmal gegen Name und Jahrgang gegenlesen: Eine Regel, die
 auf den Falschen zeigt, schreibt Zeiten still einem Fremden gut, und in der
 Bestenliste sieht man dem Eintrag nichts an.
 
-Daraus folgt das Tabellenmodell: leeres Feld = beliebig, plus ein Modus für
-den feldunabhängigen Vergleich.
+Daraus folgt das Tabellenmodell: leeres Feld = beliebig.
 
 ```php
 $sql = "CREATE TABLE {$t_map} (
@@ -1403,7 +1404,7 @@ $sql = "CREATE TABLE {$t_map} (
   born         year         NOT NULL,                 -- Pflicht, immer
   vorname      varchar(30)  NOT NULL DEFAULT '',      -- normalisiert; '' = beliebig
   nachname     varchar(30)  NOT NULL DEFAULT '',      -- normalisiert; '' = beliebig
-  modus        varchar(8)   NOT NULL DEFAULT 'feld',  -- 'feld' | 'egal'
+  modus        varchar(8)   NOT NULL DEFAULT 'feld',  -- ungenutzt, nur für den Bestand
   aktiv        tinyint(1)   NOT NULL DEFAULT 1,
   notiz        varchar(255) NOT NULL DEFAULT '',      -- warum es diese Regel gibt
   user_id      bigint UNSIGNED NOT NULL DEFAULT 0,
@@ -1431,27 +1432,32 @@ Bedeutung der Felder – knapp, weil daran alles hängt:
   heißt, ist Sache von `athletes_id`.
 - **Beide Felder sind normalisiert gespeichert** (klein, `ä→ae`, ohne
   Sonderzeichen) – der Vergleich läuft nie über Rohstrings.
-- **`modus = 'feld'`**: Vorname gegen Vornamensfeld, Nachname gegen
-  Nachnamensfeld. **`modus = 'egal'`**: jedes gesetzte Token muss in *einem* der
-  beiden Felder vorkommen, egal in welchem. Das deckt vertauschte Spalten und
-  den Fall ab, dass der Splitter aus 6.5.1 danebengegriffen hat.
+- **Verglichen wird feldweise**: Vorname gegen Vornamensfeld, Nachname gegen
+  Nachnamensfeld. Passt in keiner Stufe etwas, prüft P3 die Regeln als Stufe 5
+  noch einmal mit vertauschten Feldern. Das deckt vertauschte Spalten und den
+  Fall ab, dass der Splitter aus 6.5.1 danebengegriffen hat.
 - **`aktiv`** statt Löschen: eine Regel, die sich als falsch erweist, wird
   abgeschaltet und bleibt im Log nachvollziehbar.
+
+> **Geändert (2026-12-31):** Früher gab es je Regel einen Modus (`feld` oder
+> `egal`). Er ist entfallen, weil Stufe 5 vertauschte Namen bei jeder Regel
+> abdeckt (Anlass: race result, Event 436759, „Lothar Leppert"). Die Spalte
+> `modus` bleibt stehen, wird aber nicht mehr gelesen.
 
 Die drei bekannten Regeln als Startdatensatz:
 
 ```sql
-INSERT INTO lsg_athlete_map (tstamp, athletes_id, born, vorname, nachname, modus, notiz) VALUES
-  (UNIX_TIMESTAMP(), 171, 1961, 'wolfram', 'pfeiffer', 'feld',
+INSERT INTO lsg_athlete_map (tstamp, athletes_id, born, vorname, nachname, notiz) VALUES
+  (UNIX_TIMESTAMP(), 171, 1961, 'wolfram', 'pfeiffer',
    'Schreibweise des Nachnamens weicht in den Listen ab'),
-  (UNIX_TIMESTAMP(), 183, 1943, 'harry',   '',         'feld',
+  (UNIX_TIMESTAMP(), 183, 1943, 'harry',   '',
    'Nachname variiert; Vorname + Jahrgang sind im Verein eindeutig'),
-  (UNIX_TIMESTAMP(), 377, 1955, 'gudrun',  '',         'egal',
+  (UNIX_TIMESTAMP(), 377, 1955, 'gudrun',  '',
    'Vor- und Nachname in der Quelle vertauscht');
 ```
 
-Regel `377` braucht `nachname` nicht: im Modus `egal` genügt das eine Token
-`gudrun`, und es darf in beiden Feldern stehen.
+Regel `377` braucht `nachname` nicht: `gudrun` genügt, und dank Stufe 5 darf es
+in der Quelle auch im Nachnamensfeld stehen.
 
 Der Lookup in Stufe 2, als Pseudocode:
 
@@ -1459,16 +1465,16 @@ Der Lookup in Stufe 2, als Pseudocode:
 kandidaten = SELECT * FROM lsg_athlete_map WHERE born = <jahrgang> AND aktiv = 1
 
 treffer = kandidaten filtern auf:
-    modus = 'feld':
         (vorname  = ''  ODER vorname  = <quelle.vorname_norm>)
     UND (nachname = ''  ODER nachname = <quelle.nachname_norm>)
-    modus = 'egal':
-        jedes nicht-leere Token ∈ { quelle.vorname_norm, quelle.nachname_norm }
 
 genau 1 Treffer  →  athletes_id übernehmen, match_type = 'regel'
 mehrere Treffer  →  match_type = 'mehrdeutig', Zeile bleibt offen
 kein Treffer     →  weiter mit Stufe 3
 ```
+
+Stufe 5 ist derselbe Lookup, nur mit vertauschtem `vorname_norm` und
+`nachname_norm`. Bleibt auch sie ohne Treffer, ist die Zeile `offen`.
 
 ⚠ **Zwei Regeln, die dieselbe Zeile treffen, sind ein Fehler, keine
 Auswahlfrage.** Die Zeile bleibt `offen`, die Meldung nennt beide Regel-IDs.
@@ -1487,9 +1493,9 @@ ziehen.
 Gepflegt werden die Regeln im Untermenü **„Zuordnungen"** (6.2) und direkt aus
 der Übernahme-Tabelle heraus: jede `offen`-Zeile bietet neben der Zuordnung
 eine Checkbox *„als Regel merken"*, die aus den Werten der Zeile eine
-`modus = 'feld'`-Regel mit Vorname, Nachname und Jahrgang erzeugt. Die
-Sonderformen (`egal`, leeres Feld) entstehen durch Nachbearbeiten im Untermenü –
-sie sind selten genug, dass sich dafür keine eigene Bedienlogik lohnt.
+Regel mit Vorname, Nachname und Jahrgang erzeugt. Regeln mit leerem Feld
+entstehen durch Nachbearbeiten im Untermenü – sie sind selten genug, dass sich
+dafür keine eigene Bedienlogik lohnt.
 
 **Eine nicht zuordenbare Zeile wird nicht importiert – aber angezeigt.** Beides
 gehört zusammen: Es entsteht kein Datensatz, den später niemand erklären kann,
@@ -3115,7 +3121,7 @@ prüft am Ende keinen von beiden.
           und was nicht passt, wird mit Meldung übersprungen statt geschrieben.
   - [x] P3 Jede `athletes_id` des Startdatensatzes gegen Name und Jahrgang
         in `lsg_athlete` gegenlesen, bevor sie geschrieben wird
-  - [x] P3 Regel-Lookup: Modus `feld`/`egal`, leeres Feld = beliebig
+  - [x] P3 Regel-Lookup: feldweise, zuletzt vertauscht; leeres Feld = beliebig
   - [x] P3 Mehrfachtreffer → `mehrdeutig`, Zeile bleibt offen
   - [x] P3 Regel ohne Vor- und Nachname beim Anlegen ablehnen
   - [x] P3 Nicht zugeordnete Teilnehmer anzeigen, aber **nicht** importieren
@@ -4161,8 +4167,8 @@ Zuordnungen (6.5.3):
       dasselbe, egal welche greift)
 - [x] Leeres Namensfeld und leerer Jahrgang kollidieren mit allem – der Fall,
       den man am leichtesten übersieht
-- [x] `modus = 'egal'` kollidiert mit einer feldweisen Regel derselben Token;
-      drei verschiedene Token gehen in zwei Namensfelder nicht auf
+- [x] Gespiegelte Regeln (Vor-/Nachname getauscht) kollidieren nicht – die
+      Belegung, die die Quelle nennt, hat Vorrang
 - [x] Abgeschaltete Regel kollidiert nicht – deshalb ist das Abschalten die
       vorgesehene Antwort auf eine Kollision
 - [x] Die Kollisionsanzeige und P3 sind sich einig: was die Pflegeoberfläche

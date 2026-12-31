@@ -68,7 +68,6 @@ function lsg_bl_regel_plan( $nachname, $vorname, $born, array $ziel, array $athl
 		'born'        => $born,
 		'vorname'     => $vor,
 		'nachname'    => $nach,
-		'modus'       => 'feld',
 		'aktiv'       => 1,
 		'notiz'       => 'Früherer Name: ' . trim( (string) $nachname ) . ', ' . trim( (string) $vorname ),
 	);
@@ -362,7 +361,7 @@ function lsg_bl_merge_win( array $von_ziel, array $von_quelle ) {
  */
 function lsg_bl_merge_map( $ziel_id, $quelle_id, array $regeln ) {
 	$schluessel = function ( array $r ) {
-		return implode( '|', array( (int) $r['born'], $r['vorname'], $r['nachname'], $r['modus'] ) );
+		return implode( '|', array( (int) $r['born'], $r['vorname'], $r['nachname'] ) );
 	};
 
 	$fremde = array();
@@ -422,16 +421,15 @@ function lsg_bl_merge_map( $ziel_id, $quelle_id, array $regeln ) {
 /**
  * Eine Zuordnungsregel als lesbarer Satzteil – für Vorschau und Log.
  *
- * @param array $r nachname, vorname, born, modus.
+ * @param array $r nachname, vorname, born, aktiv.
  * @return string
  */
 function lsg_bl_regel_text( array $r ) {
 	return sprintf(
-		'Nachname „%1$s", Vorname „%2$s", Jahrgang %3$d%4$s%5$s',
+		'Nachname „%1$s", Vorname „%2$s", Jahrgang %3$d%4$s',
 		'' !== (string) $r['nachname'] ? $r['nachname'] : 'beliebig',
 		'' !== (string) $r['vorname'] ? $r['vorname'] : 'beliebig',
 		(int) $r['born'],
-		'egal' === $r['modus'] ? ', egal welches Feld' : '',
 		empty( $r['aktiv'] ) ? ', abgeschaltet' : ''
 	);
 }

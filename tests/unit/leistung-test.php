@@ -824,7 +824,6 @@ class Leistung_Test extends TestCase {
 				'born'        => 1976,
 				'vorname'     => 'Harry',
 				'nachname'    => 'FLÖTER',
-				'modus'       => 'feld',
 				'aktiv'       => true,
 			),
 			$this->athlet()
@@ -848,7 +847,6 @@ class Leistung_Test extends TestCase {
 				'born'        => 1976,
 				'vorname'     => '',
 				'nachname'    => '',
-				'modus'       => 'feld',
 			),
 			$this->athlet()
 		);
@@ -906,20 +904,6 @@ class Leistung_Test extends TestCase {
 		$this->assertArrayNotHasKey( 'born', $q['fehler'] );
 	}
 
-	public function test_regel_modus_ist_geschlossen() {
-		$p = lsg_bl_map_pruefen(
-			array(
-				'athletes_id' => 42,
-				'nachname'    => 'floeter',
-				'modus'       => 'irgendwie',
-			),
-			$this->athlet()
-		);
-
-		$this->assertArrayHasKey( 'modus', $p['fehler'] );
-		$this->assertSame( array( 'feld', 'egal' ), array_keys( lsg_bl_map_modi() ) );
-	}
-
 	/* ------------------------------------------------------------------
 	 * Regelkollisionen
 	 * --------------------------------------------------------------- */
@@ -932,18 +916,16 @@ class Leistung_Test extends TestCase {
 	 * @param string $vor    Vorname, normalisiert.
 	 * @param string $nach   Nachname, normalisiert.
 	 * @param int    $born   Jahrgang, 0 = beliebig.
-	 * @param string $modus  feld|egal.
 	 * @param int    $aktiv  1|0.
 	 * @return array
 	 */
-	private function regel( $id, $aid, $vor, $nach, $born = 0, $modus = 'feld', $aktiv = 1 ) {
+	private function regel( $id, $aid, $vor, $nach, $born = 0, $aktiv = 1 ) {
 		return array(
 			'id'          => $id,
 			'athletes_id' => $aid,
 			'vorname'     => $vor,
 			'nachname'    => $nach,
 			'born'        => $born,
-			'modus'       => $modus,
 			'aktiv'       => $aktiv,
 			'notiz'       => '',
 		);
@@ -1044,7 +1026,7 @@ class Leistung_Test extends TestCase {
 		$k = lsg_bl_map_kollisionen(
 			array(
 				$this->regel( 1, 42, 'harry', 'floeter', 1976 ),
-				$this->regel( 2, 43, 'harry', 'floeter', 1976, 'feld', 0 ),
+				$this->regel( 2, 43, 'harry', 'floeter', 1976, 0 ),
 			)
 		);
 
@@ -1052,34 +1034,18 @@ class Leistung_Test extends TestCase {
 	}
 
 	/**
-	 * Bei `modus = 'egal'` ist die Feldzuordnung offen – eine Regel
-	 * „harry/floeter, egal in welchem Feld" trifft dieselbe Zeile wie eine
-	 * feldweise Regel mit denselben Werten.
+	 * Gespiegelte Regeln: die Belegung, die die Quelle nennt, hat Vorrang.
+	 * P3 lässt die Zeile nicht offen, also warnt auch die Oberfläche nicht.
 	 */
-	public function test_egal_kollidiert_mit_feld() {
-		$k = lsg_bl_map_kollisionen(
-			array(
-				$this->regel( 1, 42, 'harry', 'floeter', 1976, 'egal' ),
-				$this->regel( 2, 43, 'floeter', 'harry', 1976, 'feld' ),
-			)
+	public function test_gespiegelte_regeln_kollidieren_nicht() {
+		$regeln = array(
+			$this->regel( 1, 42, 'harry', 'floeter', 1976 ),
+			$this->regel( 2, 43, 'floeter', 'harry', 1976 ),
 		);
+		$this->assertSame( array(), lsg_bl_map_kollisionen( $regeln ) );
 
-		$this->assertArrayHasKey( 1, $k, 'Vertauschte Belegung trifft dieselbe Zeile.' );
-	}
-
-	/**
-	 * Drei verschiedene Token gehen in zwei Namensfelder nicht auf – also
-	 * keine Kollision.
-	 */
-	public function test_egal_mit_drei_token_kollidiert_nicht() {
-		$k = lsg_bl_map_kollisionen(
-			array(
-				$this->regel( 1, 42, 'harry', 'floeter', 1976, 'egal' ),
-				$this->regel( 2, 43, 'klaus', 'meier', 1976, 'egal' ),
-			)
-		);
-
-		$this->assertSame( array(), $k );
+		$zeile = array( 'nachname' => 'Flöter', 'vorname' => 'Harry', 'jahrgang' => 1976 );
+		$this->assertSame( 42, lsg_bl_p3_zuordnen( $zeile, array(), $regeln )['athletes_id'] );
 	}
 
 	public function test_keine_regeln_keine_kollisionen() {

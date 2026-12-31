@@ -144,7 +144,7 @@ function lsg_bl_map_regeln( array $jahrgaenge, array $baender = array() ) {
 
 	$sql = $wpdb->prepare(
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		"SELECT id, athletes_id, born, vorname, nachname, modus, aktiv, notiz
+		"SELECT id, athletes_id, born, vorname, nachname, aktiv, notiz
 		   FROM {$t} WHERE aktiv = 1 AND {$where} ORDER BY id ASC",
 		$params
 	);
