@@ -43,8 +43,8 @@
 > erkannter Gesamtsieg lässt sich beim Import eintragen, ohne die Seite zu
 > verlassen – und unabhängig davon, ob die Bestzeit übernommen wurde.
 >
-> ⚠ Und ein Befund aus dem Bau von M8 wartet auf eine Entscheidung: die
-> Datumsanzeige des Plugins rechnet nicht in der Zeitzone der Website
+> Der Befund aus dem Bau von M8, dass die Datumsanzeige des Plugins nicht in
+> der Zeitzone der Website rechnet, ist seit 2026-12-31 behoben
 > (9.3, „Zeitzonen").
 >
 > — früherer Stand — **M1 bis M7 sind gebaut und geprüft.**
@@ -4415,6 +4415,13 @@ hat, schlägt fehl. Solange sie offen sind, ist „V1 ist erledigt" eine
 Behauptung.
 
 **Zeitzonen: die Datumsanzeige rechnet nicht in der Zeitzone der Website.**
+
+> **Erledigt am 2026-12-31:** Die drei Funktionen benutzen jetzt `wp_date()`.
+> Welcher Tag gemeint war, zeigen die Wochentage in `lsg_best`: in Ortszeit
+> fallen 4 141 von 5 926 Zeilen auf einen Sonntag, in UTC nur 113. Der
+> gespeicherte Tag stimmt. Kein Eintrag wechselt das Jahr, und die Daten
+> selbst bleiben, wie sie sind.
+
 Aufgefallen beim Bau von M8 (2026-09-05), als eine Dublettenprüfung einen
 Sieg vom 1. August erst unter dem 2. August fand.
 

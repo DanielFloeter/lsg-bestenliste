@@ -29,7 +29,7 @@ function lsg_bl_get_best_years() {
  * YEAR(FROM_UNIXTIME(`date`)) – das rechnet mit der MySQL-Session-Zeitzone
  * und kann einen Neujahrslauf ins Vorjahr schieben. Hier wird stattdessen
  * nur der Timestamp gelesen und in PHP über lsg_bl_year_from_timestamp()
- * (also date_i18n(), also die richtige Zeitzone) in ein Jahr umgerechnet
+ * (also wp_date(), also die richtige Zeitzone) in ein Jahr umgerechnet
  * (Plan 6.5.4).
  *
  * @param array $stamps Rohe Timestamps aus der Datenbank.

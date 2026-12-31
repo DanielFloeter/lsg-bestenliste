@@ -251,11 +251,9 @@ function lsg_bl_win_dublette( $athlet, $datum, $event, $ausser_id = 0 ) {
 	 *
 	 * Im Bestand stehen Zeitstempel auf 00:00 Ortszeit, während das Plugin
 	 * selbst auf 12:00 schreibt (6.5.1) – und `lsg_bl_format_date_iso()`
-	 * rechnet beide auf einen Kalendertag herunter. Welchen, ist im Moment
-	 * eine offene Frage (9.3, Zeitzonen-Befund vom 2026-09-05); hier wird sie
-	 * nicht beantwortet, sondern derselben Funktion überlassen, die auch die
-	 * Liste und das Formular benutzen. So sagen Dublettenprüfung und Anzeige
-	 * in jedem Fall dasselbe – auch wenn sich die Funktion ändert.
+	 * rechnet beide in der Zeitzone der Website auf denselben Kalendertag
+	 * herunter (9.3). Es ist dieselbe Funktion, die auch die Liste und das
+	 * Formular benutzen: Dublettenprüfung und Anzeige sagen immer dasselbe.
 	 *
 	 * Die Abfrage holt deshalb grob (±36 Stunden), und entschieden wird in
 	 * PHP.

@@ -32,6 +32,7 @@ erwartet die `yoast/phpunit-polyfills`.
 | `namen-test.php` | Namenssplitter (inkl. `GEIßLER`), Vereinsfilter, Normalisierung |
 | `distanz-test.php` | Wettbewerbsname → Distanzcode, geschlossenes Select |
 | `datum-ak-test.php` | Datumserkennung, Geschlecht aus dem Klassen-Code, AK-Berechnung |
+| `datum-anzeige-test.php` | Datumsanzeige und Jahr in der Zeitzone der Website, nicht in UTC |
 | `raceresult-adapter-test.php` | Erkennung, `config`, Feld-Mapping über `DataFields`, 658 Zeilen |
 | `pipeline-test.php` | P2, Trichter samt Phasen, Vorbelegung, Zustände, Fingerabdruck |
 | `p3-p4-test.php` | Zuordnungsstufen, die drei Startregeln, Statusbildung, Doppelzeilen |

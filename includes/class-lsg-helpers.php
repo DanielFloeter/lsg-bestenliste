@@ -355,13 +355,18 @@ function lsg_bl_datum_zu_timestamp( $datum ) {
 /**
  * Formatiert einen Unix-Timestamp als TT.MM.JJJJ. Leere/ungültige Werte
  * ergeben einen leeren String.
+ *
+ * ⚠ wp_date(), nicht date_i18n(): das erwartet einen Zeitstempel, der den
+ * Zeitzonen-Versatz schon enthält, und rechnet echte Unix-Timestamps deshalb
+ * in UTC. Der Bestand liegt auf 00:00 Ortszeit – angezeigt würde der Vortag
+ * (Plan 9.3). Gilt auch für die beiden Funktionen darunter.
  */
 function lsg_bl_format_date( $timestamp ) {
 	$timestamp = (int) $timestamp;
 	if ( $timestamp <= 0 ) {
 		return '';
 	}
-	return date_i18n( 'd.m.Y', $timestamp );
+	return (string) wp_date( 'd.m.Y', $timestamp );
 }
 
 /**
@@ -374,7 +379,7 @@ function lsg_bl_format_date_iso( $timestamp ) {
 	if ( $timestamp <= 0 ) {
 		return '';
 	}
-	return date_i18n( 'Y-m-d', $timestamp );
+	return (string) wp_date( 'Y-m-d', $timestamp );
 }
 
 /**
@@ -385,7 +390,7 @@ function lsg_bl_year_from_timestamp( $timestamp ) {
 	if ( $timestamp <= 0 ) {
 		return 0;
 	}
-	return (int) date_i18n( 'Y', $timestamp );
+	return (int) wp_date( 'Y', $timestamp );
 }
 
 /**
